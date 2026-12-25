@@ -78,7 +78,7 @@ def undergrad_plan(stu_tscpt: dict[str, int],
     Return a term by term plan of the required courses.
 
     Skips co-op terms. Assumes the student passes every planned
-    course with a_grade.
+    course with exp_grade.
 
     Args:
         stu_tscpt: Course -> grade, for courses already taken.
