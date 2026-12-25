@@ -119,6 +119,27 @@ def mk_index(docs: list[Document]) -> VectorStoreIndex:
     return VectorStoreIndex.from_documents(docs, embed_model=EMBED_MODEL)
 
 
+def get_index(courses: dict) -> BaseIndex:
+    """
+    Load the saved index, or build and save it if there is none.
+
+    Delete the storage folder after changing courses.json, so the
+    index gets built again.
+
+    Args:
+        courses: Course info from courses.json.
+
+    Returns:
+        The course index, ready for search_courses.
+    """
+    if INDEX_DIR.exists():
+        storage = StorageContext.from_defaults(persist_dir=str(INDEX_DIR))
+        return load_index_from_storage(storage, embed_model=EMBED_MODEL)
+    index = mk_index(mk_docs(courses))
+    index.storage_context.persist(persist_dir=str(INDEX_DIR))
+    return index
+
+
 def search_courses(f_index: BaseIndex, question: str) -> list[dict]:
     """
     Find the courses whose pages best match a question.
@@ -140,24 +161,3 @@ def search_courses(f_index: BaseIndex, question: str) -> list[dict]:
                           "link": result.metadata["link"],
                           "text": result.text})
     return found
-
-
-def get_index(courses: dict) -> BaseIndex:
-    """
-    Load the saved index, or build and save it if there is none.
-
-    Delete the storage folder after changing courses.json, so the
-    index gets built again.
-
-    Args:
-        courses: Course info from courses.json.
-
-    Returns:
-        The course index, ready for search_courses.
-    """
-    if INDEX_DIR.exists():
-        storage = StorageContext.from_defaults(persist_dir=str(INDEX_DIR))
-        return load_index_from_storage(storage, embed_model=EMBED_MODEL)
-    index = mk_index(mk_docs(courses))
-    index.storage_context.persist(persist_dir=str(INDEX_DIR))
-    return index
