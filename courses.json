@@ -1,0 +1,255 @@
+{
+    "CS135": {
+        "name": "Designing Functional Programs",
+        "prereqs": [],
+        "terms": ["F", "W"],
+        "antireqs": ["AE121", "BME121", "CIVE121", "CS115", "CS137", "CS138", "CS145", "ECE150", "ME101", "MSE121", "SYDE121", "MSCI121", "PHYS236"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/S1FwKN7F3"
+    },
+
+    "CS136": {
+        "name": "Elementary Algorithm Design and Data Abstraction",
+        "prereqs": [{"CS135": 60, "CS145": 0, "CS115": 90, "CS116": 70}],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["CS137", "CS138", "CS146", "PHYS239"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/ryrKwFEXKn"
+    },
+
+    "CS136L": {
+        "name": "Tools and Techniques for Software Development",
+        "prereqs": [{"CS135": 60, "CS145": 0, "CS115": 90, "CS116": 70}],
+        "terms": ["F", "W", "S"],
+        "antireqs": [],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/B1Mx7qNmY2"
+    },
+
+    "CS240": {
+        "name": "Data Structures and Data Management",
+        "prereqs": [
+            {"CS245": 0, "CS245E": 0, "SE212": 0},
+            {"CS241": 0, "CS241E": 0, "CS246": 0, "CS246E": 0, "CS247": 0},
+            {"STAT206": 0, "STAT230": 0, "STAT240": 0}
+        ],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["BME122", "CS234", "CS240E", "ECE250", "MTE140", "SYDE223"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/Byep6ONmK3"
+    },
+
+    "CS241": {
+        "name": "Foundations of Sequential Programs",
+        "prereqs": [
+            {"CS138": 0, "CS136L": 0},
+            {"CS138": 0, "CS246": 0, "CS246E": 0, "CS136": 85, "CS146": 85}
+        ],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["CS230", "CS241E", "ECE351"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/B1Z6puV7Yn"
+    },
+
+    "CS245": {
+        "name": "Logic and Computation",
+        "prereqs": [
+            {"CS136": 0, "CS138": 0, "CS146": 0},
+            {"MATH135": 0, "MATH145": 0}
+        ],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["CS245E", "ECE208", "PMATH330", "SE212"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/HJtLYEQYh"
+    },
+
+    "CS246": {
+        "name": "Object-Oriented Software Development",
+        "prereqs": [
+            {"CS138": 60, "CS136L": 0},
+            {"CS138": 60, "CS136": 60, "CS146": 0}
+        ],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["CS246E", "CS247", "MSE342", "SYDE322", "MSCI342"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/H1fa6uV7t3"
+    },
+
+    "CS251": {
+        "name": "Computer Organization and Design",
+        "prereqs": [{"CS136": 0, "CS138": 0, "CS146": 0}],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["BME393", "CS251E", "ECE222", "ME262", "MTE262", "SYDE192"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/SyWppO4Qt2"
+    },
+
+    "MATH135": {
+        "name": "Algebra for Honours Mathematics",
+        "prereqs": [],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["MATH145"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/r1-YJF47K3"
+    },
+
+    "MATH136": {
+        "name": "Linear Algebra 1 for Honours Mathematics",
+        "prereqs": [{"MATH135": 60, "MATH145": 0}],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["MATH106", "MATH114", "MATH115", "MATH146", "NE112"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/H1GtJKEQK3"
+    },
+    "MATH137": {
+        "name": "Calculus 1 for Honours Mathematics",
+        "prereqs": [],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["MATH116", "MATH117", "MATH127", "MATH147"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/By-tJFNmK2"
+    },
+
+    "MATH138": {
+        "name": "Calculus 2 for Honours Mathematics",
+        "prereqs": [{"MATH137": 60, "MATH147": 0, "MATH116": 70, "MATH117": 70, "MATH127": 70}],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["MATH118", "MATH119", "MATH128", "MATH148"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/BymKkK47t2"
+    },
+
+    "MATH239": {
+        "name": "Introduction to Combinatorics",
+        "prereqs": [
+            {"MATH135": 60, "MATH145": 0},
+            {"MATH136": 0, "MATH146": 0, "MATH106": 70}
+        ],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["MATH229", "MATH249"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/HkgoyKEQK3"
+    },
+
+    "STAT230": {
+        "name": "Probability",
+        "prereqs": [{"MATH118": 0, "MATH119": 0, "MATH138": 0, "MATH148": 0, "MATH128": 60, "MATH116": 80, "MATH117": 80, "MATH137": 80, "MATH147": 80}],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["STAT220", "STAT240"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/SkybKN7Yn"
+    },
+
+    "STAT231": {
+        "name": "Statistics",
+        "prereqs": [
+            {"MATH118": 0, "MATH119": 0, "MATH128": 0, "MATH138": 0, "MATH148": 0},
+            {"STAT230": 0, "STAT240": 0, "STAT220": 70}
+        ],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["STAT221", "STAT241"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/HJHyWKEmth"
+    },
+
+    "CS145": {
+        "name": "Designing Functional Programs (Advanced Level)",
+        "prereqs": [],
+        "terms": ["F"],
+        "antireqs": ["CS115", "CS135", "CS137", "CS138"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/HJM8_t47Kh"
+    },
+
+    "CS146": {
+        "name": "Elementary Algorithm Design and Data Abstraction (Advanced Level)",
+        "prereqs": [{"CS145": 75}],
+        "terms": ["W"],
+        "antireqs": ["CS116", "CS136", "CS137", "CS138"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/B1ZAYYVXK3"
+    },
+
+    "CS240E": {
+        "name": "Data Structures and Data Management (Enriched)",
+        "prereqs": [{"CS136": 85, "CS138": 85, "CS146": 85}],
+        "terms": ["W", "S"],
+        "antireqs": ["CS234", "CS240", "ECE250"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/HJZpec4mth"
+    },
+
+    "CS241E": {
+        "name": "Foundations of Sequential Programs (Enriched)",
+        "prereqs": [
+            {"CS138": 85, "CS136L": 0},
+            {"CS138": 85, "CS136": 85, "CS146": 85}
+        ],
+        "terms": ["F"],
+        "antireqs": ["CS230", "CS241", "ECE351"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/Sy0x5VQY3"
+    },
+
+    "CS245E": {
+        "name": "Logic and Computation (Enriched)",
+        "prereqs": [{"CS136": 85, "CS146": 85}],
+        "terms": ["F"],
+        "antireqs": ["CS245", "ECE208", "PMATH330", "SE212"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/HJWCx9N7K2"
+    },
+
+    "CS246E": {
+        "name": "Object-Oriented Software Development (Enriched)",
+        "prereqs": [
+            {"CS136L": 0},
+            {"CS136": 85, "CS146": 85}
+        ],
+        "terms": ["F"],
+        "antireqs": ["CS246", "SYDE322"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/r1xplqNXK3"
+    },
+
+    "MATH145": {
+        "name": "Algebra (Advanced Level)",
+        "prereqs": [],
+        "terms": ["F"],
+        "antireqs": ["MATH135"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/HkhyK4XF3"
+    },
+
+    "MATH146": {
+        "name": "Linear Algebra 1 (Advanced Level)",
+        "prereqs": [{"MATH145": 0}],
+        "terms": ["W"],
+        "antireqs": ["MATH106", "MATH114", "MATH115", "MATH136", "NE112"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/SJokKNXKn"
+    },
+
+    "MATH147": {
+        "name": "Calculus 1 (Advanced Level)",
+        "prereqs": [],
+        "terms": ["F"],
+        "antireqs": ["MATH116", "MATH117", "MATH124", "MATH127", "MATH137"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/SkWsyt4XFh"
+    },
+
+    "MATH148": {
+        "name": "Calculus 2 (Advanced Level)",
+        "prereqs": [{"MATH147": 0}],
+        "terms": ["W"],
+        "antireqs": ["MATH118", "MATH119", "MATH128", "MATH138"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/rksJK4mK2"
+    },
+
+    "MATH249": {
+        "name": "Introduction to Combinatorics (Advanced Level)",
+        "prereqs": [
+            {"MATH145": 0, "MATH135": 80},
+            {"MATH136": 0, "MATH146": 0}
+        ],
+        "terms": ["F", "W"],
+        "antireqs": ["MATH229", "MATH239"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/HyhkKEXFn"
+    },
+
+    "STAT240": {
+        "name": "Probability (Advanced Level)",
+        "prereqs": [{"MATH138": 0, "MATH148": 0, "MATH137": 80, "MATH147": 80}],
+        "terms": ["F"],
+        "antireqs": ["STAT220", "STAT230"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/ry-J-K4Qth"
+    },
+    
+    "STAT241": {
+        "name": "Statistics (Advanced Level)",
+        "prereqs": [
+            {"MATH138": 0, "MATH148": 0},
+            {"STAT230": 0, "STAT240": 0}
+        ],
+        "terms": ["W"],
+        "antireqs": ["STAT221", "STAT231"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/ByGJbK4XFh"
+    }
+}
