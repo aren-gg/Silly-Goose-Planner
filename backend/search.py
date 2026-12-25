@@ -10,6 +10,7 @@ from llama_index.core import (
     load_index_from_storage,
 )
 from llama_index.embeddings.ollama import OllamaEmbedding
+from llama_index.core.indices.base import BaseIndex
 
 API = "https://uwaterloocm.kuali.co/api/v1/catalog/course/67e557ed6ed2fe2bd3a38956/"
 INDEX_DIR = Path(__file__).parent / "storage"
@@ -118,7 +119,7 @@ def mk_index(docs: list[Document]) -> VectorStoreIndex:
     return VectorStoreIndex.from_documents(docs, embed_model=EMBED_MODEL)
 
 
-def search_courses(f_index: VectorStoreIndex, question: str) -> list[dict]:
+def search_courses(f_index: BaseIndex, question: str) -> list[dict]:
     """
     Find the courses whose pages best match a question.
 
@@ -141,7 +142,7 @@ def search_courses(f_index: VectorStoreIndex, question: str) -> list[dict]:
     return found
 
 
-def get_index(courses: dict) -> VectorStoreIndex:
+def get_index(courses: dict) -> BaseIndex:
     """
     Load the saved index, or build and save it if there is none.
 
