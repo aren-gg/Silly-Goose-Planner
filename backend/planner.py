@@ -1,4 +1,3 @@
-import json
 from rules import c_avail, has_antireq, is_student_eligible
 
 

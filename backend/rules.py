@@ -1,6 +1,3 @@
-import json
-
-
 def is_student_eligible(stu_tscpt: dict[str, int], desired_course_info: dict) -> bool:
     """
     Check if a student is allowed to take a course.
