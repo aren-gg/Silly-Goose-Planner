@@ -12,6 +12,7 @@
         "prereqs": [{"CS135": 60, "CS145": 0, "CS115": 90, "CS116": 70}],
         "terms": ["F", "W", "S"],
         "antireqs": ["CS137", "CS138", "CS146", "PHYS239"],
+        "coreqs": ["CS136L"],
         "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/ryrKwFEXKn"
     },
 
@@ -20,6 +21,7 @@
         "prereqs": [{"CS135": 60, "CS145": 0, "CS115": 90, "CS116": 70}],
         "terms": ["F", "W", "S"],
         "antireqs": [],
+        "coreqs": ["CS136", "CS146"],
         "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/B1Mx7qNmY2"
     },
 
@@ -150,6 +152,7 @@
         "prereqs": [{"CS145": 75}],
         "terms": ["W"],
         "antireqs": ["CS116", "CS136", "CS137", "CS138"],
+        "coreqs": ["CS136L"],
         "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/B1ZAYYVXK3"
     },
 
@@ -158,6 +161,7 @@
         "prereqs": [{"CS136": 85, "CS138": 85, "CS146": 85}],
         "terms": ["W", "S"],
         "antireqs": ["CS234", "CS240", "ECE250"],
+        "coreqs": ["STAT206", "STAT230", "STAT240"],
         "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/HJZpec4mth"
     },
 

@@ -24,17 +24,8 @@ def has_antireq(stu_tscpt: dict[str, int], desired_course_info: dict) -> bool:
 
 def c_avail(stu_tscpt: dict[str, int], courses: dict) -> list[str]:
     """Returns a list of available courses is eligible for, without checking terms offered."""
-    c_avail_lst = []
+    t_list = []
     for course in courses:
         if is_student_eligible(stu_tscpt, courses[course]) and course not in stu_tscpt:
-            c_avail_lst.append(course)
-    return c_avail_lst
-        
-
-def main():
-    with open("courses.json") as file:
-        courses = json.load(file)
-
-
-if __name__ == "__main__":
-    main()
+            t_list.append(course)
+    return t_list
