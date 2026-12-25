@@ -1,5 +1,6 @@
 import json
 
+
 def is_student_eligible(stu_tscpt: dict[str, int], desired_course_info: dict) -> bool:
     """Returns True if student is eligible for a desired course."""
     if has_antireq(stu_tscpt, desired_course_info): 
@@ -14,7 +15,7 @@ def is_student_eligible(stu_tscpt: dict[str, int], desired_course_info: dict) ->
     return True
 
 
-def has_antireq(stu_tscpt: dict[str, int], desired_course_info: dict) -> bool:
+def has_antireq(stu_tscpt: dict[str, int] | list[str], desired_course_info: dict) -> bool:
     """Returns True if student has antirequisite for a desired course."""
     for antireq in desired_course_info["antireqs"]:
         if antireq in stu_tscpt:
