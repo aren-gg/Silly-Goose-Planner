@@ -82,7 +82,6 @@ def get_course_text(f_page: dict) -> str:
     return f"{str_title}\n{str_desc}\n{str_prereq}\n{str_coreq}\n{str_antireq}"                                                       
 
 
-# LlamaIndex stuff
 def mk_docs(courses: dict) -> list[Document]:
     """
     Make one LlamaIndex Document for each course.

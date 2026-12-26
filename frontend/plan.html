@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your plan, Silly Goose Planner</title>
+  <meta name="description" content="Plan your Waterloo terms around prerequisites and co-op.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playpen+Sans:wght@400;600;700&family=Shantell+Sans:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="book.css">
+  <link rel="icon" href="goose.svg">
+</head>
+<body class="book-page">
+  <header>
+    <a class="name" href="/"><img class="logo" src="goose.svg" alt="">Silly Goose Planner</a>
+    <a class="link" href="/">Change Answers</a>
+  </header>
+
+  <main>
+    <div class="desk-side">
+      <div class="title">
+        <h1 id="title">Making Your Plan</h1>
+        <div id="fine" hidden></div>
+      </div>
+      <section class="book" id="book" aria-label="Your plan" tabindex="-1" hidden>
+        <nav class="tabs" id="tabs" aria-label="Years"></nav>
+        <div class="page" id="page"></div>
+      </section>
+    </div>
+    <aside class="talk" id="talk" aria-label="Talk to the goose" hidden>
+      <div class="perch" data-goose></div>
+      <div class="chat">
+        <div id="log" role="log"></div>
+        <div id="spot"></div>
+        <form class="ask" id="ask">
+          <input id="text" type="text" autocomplete="off" aria-label="Tell the goose what to change">
+          <button class="send" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 11l7-7 7 7"/></svg></button>
+        </form>
+      </div>
+    </aside>
+  </main>
+
+  <dialog id="details" aria-labelledby="d-code">
+    <button type="button" class="link" id="d-close">Close</button>
+    <h2 id="d-code"></h2>
+    <p id="d-name"></p>
+    <div id="d-rules"></div>
+    <div class="d-end">
+      <button type="button" class="button go" id="d-add"></button>
+      <button type="button" class="button" id="d-drop">What If I Drop It?</button>
+      <button type="button" class="link" id="d-remove">Remove</button>
+      <a class="link" id="d-link" target="_blank" rel="noopener">Official Page</a>
+    </div>
+  </dialog>
+
+  <dialog id="term" aria-labelledby="t-name">
+    <button type="button" class="link" id="t-close">Close</button>
+    <h2 id="t-name"></h2>
+    <div id="t-rows"></div>
+    <div class="d-end">
+      <button type="button" class="button" id="t-kind"></button>
+      <button type="button" class="link" id="t-off">Take It Off</button>
+    </div>
+  </dialog>
+
+  <script src="goose.js"></script>
+  <script src="scenes.js"></script>
+  <script src="plan.js"></script>
+</body>
+</html>

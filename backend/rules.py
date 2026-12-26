@@ -73,3 +73,25 @@ def c_avail(stu_tscpt: dict[str, int], courses: dict) -> list[str]:
         if is_student_eligible(stu_tscpt, courses[course]) and course not in stu_tscpt:
             t_list.append(course)
     return t_list
+
+
+def prereqs_to_text(prereqs: list[dict]) -> str:
+    """
+    Write a course's prerequisites in words.
+
+    Args:
+        prereqs: The "prereqs" list of a course in courses.json.
+
+    Returns:
+        Like "(CS135 with at least 60% or CS145)". Empty if it has none.
+    """
+    groups = []
+    for group in prereqs:
+        options = []
+        for course in group:
+            if group[course] == 0:
+                options.append(course)
+            else:
+                options.append(f"{course} with at least {group[course]}%")
+        groups.append(f"({' or '.join(options)})")
+    return " AND ".join(groups)

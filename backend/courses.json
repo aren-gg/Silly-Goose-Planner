@@ -255,5 +255,55 @@
         "terms": ["W"],
         "antireqs": ["STAT221", "STAT231"],
         "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/ByGJbK4XFh"
+    },
+
+    "CS115": {
+        "name": "Introduction to Computer Science 1",
+        "prereqs": [],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["BME121", "CIVE121", "CS135", "CS137", "CS138", "CS145", "ECE150", "ME101", "MSE121", "MTE121", "NE111", "SYDE121", "MSCI121"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/S1Q8uYVmYn"
+    },
+
+    "CS341": {
+        "name": "Algorithms",
+        "prereqs": [
+            {"CS240": 0, "CS240E": 0},
+            {"CS245": 0, "CS245E": 0, "SE212": 0},
+            {"MATH239": 0, "MATH249": 0},
+            {"STAT206": 0, "STAT230": 0, "STAT240": 0}
+        ],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["CS231", "ECE406"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/Skb6pOVmKh"
+    },
+
+    "CS350": {
+        "name": "Operating Systems",
+        "prereqs": [
+            {"CS240": 0, "CS240E": 0},
+            {"CS241": 0, "CS241E": 0},
+            {"CS246": 0, "CS246E": 0},
+            {"CS251": 0, "CS251E": 0, "ECE222": 0}
+        ],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["ECE350", "MTE241", "SE350", "ECE254"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/HyZtUFE7tn"
+    },
+
+    "MATH127": {
+        "name": "Calculus 1 for the Sciences",
+        "prereqs": [],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["MATH116", "MATH117", "MATH124", "MATH137", "MATH147", "MATH109"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/rymt1YEQFn"
+    },
+
+    "MATH128": {
+        "name": "Calculus 2 for the Sciences",
+        "prereqs": [{"MATH116": 0, "MATH117": 0, "MATH127": 0, "MATH137": 0, "MATH147": 0}],
+        "terms": ["F", "W", "S"],
+        "antireqs": ["MATH118", "MATH119", "MATH138", "MATH148"],
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/courses/r17tyt4mth"
     }
 }

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Silly Goose Planner</title>
+  <meta name="description" content="Plan your Waterloo terms around prerequisites and co-op.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playpen+Sans:wght@400;600;700&family=Shantell+Sans:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="goose.svg">
+</head>
+<body class="chat-page">
+  <header>
+    <h1 class="name"><img class="logo" src="goose.svg" alt="">Silly Goose Planner</h1>
+    <button type="button" class="link" id="restart" hidden>Start Over</button>
+  </header>
+
+  <main>
+    <div class="yard">
+      <section class="guide" id="guide">
+        <h2>Plan Your Whole CS Degree</h2>
+        <p>Tell the goose which classes you've finished and when you'd like to graduate, and it will plan every term for you with the prerequisites already in the right order.</p>
+        <ol>
+          <li><i class="shell"></i><div><h3>Answer Five Questions</h3><p>The goose asks about your classes, your grades and your <span class="whole">co-op</span> sequence, which takes about a minute.</p></div></li>
+          <li><i class="shell gold"></i><div><h3>Open Your Notebook</h3><p>Each year has its own page, and the solid eggs on it are the classes you have to take.</p></div></li>
+          <li><i class="shell dashed"></i><div><h3>Fill the Dashed Eggs</h3><p>These are your electives, so tap one for ideas or browse the Electives tab until something looks fun.</p></div></li>
+          <li><i class="shell green"></i><div><h3>Change Your Mind</h3><p>Drag an egg to another term or just ask for it, like "move CS 341 to Fall 2029", and the goose will tell you if a rule gets in the way.</p></div></li>
+        </ol>
+      </section>
+      <div class="flock">
+      <div class="perch" data-goose></div>
+      <div class="clutch" id="clutch" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <div class="chat">
+      <div id="log" role="log" aria-live="polite"></div>
+      <div id="quick"></div>
+
+      <form id="composer" autocomplete="off">
+        <ul id="results" role="listbox" aria-label="Classes" hidden></ul>
+        <ul id="tray"></ul>
+        <div class="line">
+          <input id="text" role="combobox" aria-expanded="false" aria-controls="results" aria-autocomplete="list" aria-label="Your answer">
+          <button class="send" id="send" aria-label="Send">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 11l7-7 7 7"/></svg>
+          </button>
+        </div>
+      </form>
+    </div>
+  </main>
+
+  <script src="goose.js"></script>
+  <script src="scenes.js"></script>
+  <script src="chat.js"></script>
+</body>
+</html>

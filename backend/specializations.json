@@ -1,0 +1,107 @@
+{
+    "ai": {
+        "name": "Artificial Intelligence",
+        "short": "AI",
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/programs/H1vJJCCj3",
+        "groups": [
+            {"name": "AI and society", "need": 2, "courses": ["CS486", "CS492"]},
+            {"name": "Machine learning", "need": 1, "courses": ["CS480", "CS485"]},
+            {"name": "Engineering AI class", "need": 1, "courses": ["ECE380", "ECE423", "ECE457C", "ECE481", "ECE486", "ECE488", "ECE495", "MTE544", "SYDE552", "SYDE556", "SYDE572"]},
+            {"name": "More AI classes", "need": 3, "courses": ["AMATH449", "BIOL487", "CO367", "CO456", "CO463", "CO466", "CS452", "CS479", "CS480", "CS484", "CS485", "ECE380", "ECE423", "ECE457C", "ECE481", "ECE486", "ECE488", "ECE495", "MTE544", "SE380", "STAT341", "STAT440", "STAT441", "STAT444", "SYDE552", "SYDE556", "SYDE572"]}
+        ],
+        "one_of": [["AMATH449", "CS479"]]
+    },
+
+    "bio": {
+        "name": "Bioinformatics",
+        "short": "Bio",
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/programs/r17wJ10As2",
+        "groups": [
+            {"name": "Biology, chemistry and CS", "need": 13, "courses": ["BIOL130", "BIOL130L", "CHEM120", "CHEM120L", "CHEM123", "CHEM123L", "BIOL239", "BIOL240", "BIOL240L", "BIOL308", "BIOL365", "BIOL465", "CS482"]}
+        ],
+        "one_of": []
+    },
+
+    "business": {
+        "name": "Business",
+        "short": "Business",
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/programs/S1eD1J0Aj2",
+        "groups": [
+            {"name": "Business computing", "need": 2, "courses": ["CS348", "CS490", "CS476", "ACTSC447"]},
+            {"name": "Business, 200 and up", "need": 2, "courses": ["ACTSC231", "ACTSC372", "BUS362W", "BUS381W", "BUS491W", "COMM400", "COMM432", "HRM200", "MGMT220", "MSE211", "MSE311", "PSYCH238"]},
+            {"name": "More business", "need": 3, "courses": ["ACTSC231", "ACTSC372", "AFM101", "AFM102", "AFM131", "ARBUS101", "BUS111W", "BUS121W", "BUS362W", "BUS381W", "BUS491W", "COMM101", "COMM400", "COMM432", "ECON101", "ECON102", "HRM200", "MGMT220", "MSE211", "MSE311", "PSYCH238"]}
+        ],
+        "one_of": [["CS476", "ACTSC447"], ["AFM131", "ARBUS101", "BUS111W"], ["MSE211", "PSYCH238"]]
+    },
+
+    "art": {
+        "name": "Computational Fine Art",
+        "short": "Art",
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/programs/SkLD1kC0jh",
+        "groups": [
+            {"name": "Interfaces and graphics", "need": 2, "courses": ["CS349", "CS488"]},
+            {"name": "Digital art studio", "need": 1, "courses": ["CS383", "FINE383"]},
+            {"name": "First studio class", "need": 1, "courses": ["FINE100", "FINE130"]},
+            {"name": "Second studio class", "need": 1, "courses": ["FINE228", "FINE247"]},
+            {"name": "Visual culture", "need": 1, "courses": ["VCULT200", "VCULT257"]}
+        ],
+        "one_of": [["CS383", "FINE383"]]
+    },
+
+    "hardware": {
+        "name": "Digital Hardware",
+        "short": "Hardware",
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/programs/H1Svy1R0jh",
+        "note": "You have to apply in 1A and finish 1A with a 75% average.",
+        "groups": [
+            {"name": "Hardware classes", "need": 4, "courses": ["ECE124", "ECE222", "ECE327", "ECE423"]},
+            {"name": "Computer architecture", "need": 1, "courses": ["CS450", "ECE320"]},
+            {"name": "Systems", "need": 2, "courses": ["CS452", "CS454", "CS456", "CS457"]},
+            {"name": "Microprocessors", "need": 1, "courses": ["ECE224", "MTE325"]},
+            {"name": "Circuits", "need": 1, "courses": ["GENE123", "MTE120"]}
+        ],
+        "one_of": []
+    },
+
+    "games": {
+        "name": "Game Design",
+        "short": "Games",
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/programs/HkTtesszA",
+        "groups": [
+            {"name": "Game design classes", "need": 2, "courses": ["DAC204", "DAC305"]},
+            {"name": "Design", "need": 1, "courses": ["COMMST149", "DAC209", "DAC302", "DAC309", "ENGL392A", "ENGL392B", "ENGL408C", "FINE247", "THPERF149"]},
+            {"name": "Media and culture", "need": 1, "courses": ["COMMST210", "COMMST339", "COMMST430", "COMMST435", "ENGL293", "GSJ205", "SOC324"]},
+            {"name": "Game studies", "need": 1, "courses": ["COMMST235", "ENGL294"]},
+            {"name": "CS for games", "need": 2, "courses": ["CS449", "CS454", "CS488"]}
+        ],
+        "one_of": []
+    },
+
+    "hci": {
+        "name": "Human-Computer Interaction",
+        "short": "HCI",
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/programs/rkP1y00ih",
+        "groups": [
+            {"name": "Interfaces and people", "need": 2, "courses": ["CS349", "CS449"]},
+            {"name": "Technology and society", "need": 1, "courses": ["BET360", "CS492", "GSJ205", "MSE442", "PACS315", "SOC232", "STV202", "STV205", "STV208", "STV210", "STV302", "STV304", "STV305", "STV306"]},
+            {"name": "Design and people", "need": 2, "courses": ["ENGL108D", "ENGL293", "ENGL295", "FINE100", "FINE150", "INTEG121", "INTEG251", "KIN320", "PSYCH207", "PSYCH261", "STAT332", "STAT430", "VCULT257"]},
+            {"name": "CS for HCI", "need": 2, "courses": ["CS445", "CS446", "CS447", "CS453", "CS454", "CS459", "CS480", "CS484", "CS486", "CS488", "ECE451", "ECE452", "ECE453", "SE463", "SE464", "SE465"]}
+        ],
+        "one_of": [["CS445", "ECE451", "SE463"], ["CS446", "ECE452", "SE464"], ["CS447", "ECE453", "SE465"], ["CS453", "CS459"]]
+    },
+
+    "software": {
+        "name": "Software Engineering",
+        "short": "Software",
+        "link": "https://uwaterloo.ca/academic-calendar/undergraduate-studies/catalog#/programs/S1v11A0sn",
+        "groups": [
+            {"name": "Requirements", "need": 1, "courses": ["CS445", "ECE451"]},
+            {"name": "Architecture", "need": 1, "courses": ["CS446", "ECE452"]},
+            {"name": "Testing", "need": 1, "courses": ["CS447", "ECE453"]},
+            {"name": "Building software", "need": 2, "courses": ["CS343", "CS346", "CS348", "CS349"]},
+            {"name": "Advanced CS", "need": 2, "courses": ["CS442", "CS444", "CS448", "CS449", "CS450", "CS451", "CS452", "CS453", "CS454", "CS456", "CS457", "CS459", "CS480", "CS484", "CS486", "CS488"]},
+            {"name": "Technology and society", "need": 1, "courses": ["BET360", "BET420", "CS492", "ENVS205", "GEOG207", "GEOG306", "GSJ205", "MSE422", "MSE442", "PACS315", "SCI205", "SOC232", "SOC324", "STV202", "STV205", "STV306"]}
+        ],
+        "one_of": [["CS453", "CS459"]]
+    }
+}

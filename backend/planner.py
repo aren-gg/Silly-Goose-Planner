@@ -67,6 +67,29 @@ def coreqs_met(course: str,
         return False
 
 
+def find_course_rm(f_picks: list[str],
+                   stu_tscpt: dict[str, int],
+                   courses: dict) -> str | None:
+    """
+    Find the first picked course that can't be taken this term.
+
+    Args:
+        f_picks: Courses picked for this term.
+        stu_tscpt: Course -> grade, for courses taken before this term.
+        courses: Course info from courses.json.
+
+    Returns:
+        A course missing its coreq or clashing with another pick.
+        None means every pick is fine.
+    """
+    for course in f_picks:
+        if not coreqs_met(course, f_picks, stu_tscpt, courses):
+            return course
+        if has_antireq(f_picks, courses[course]):
+            return course
+    return None
+
+
 def undergrad_plan(stu_tscpt: dict[str, int], 
                    courses: dict, 
                    requirements: list[str], 
@@ -102,14 +125,16 @@ def undergrad_plan(stu_tscpt: dict[str, int],
         else:
             t_options = term_options(t_tscpt, courses, term["season"])
             t_picks = term_picks(t_options, requirements, c_max)
-            t_plan[term["name"]] = []
+            bad_pick = find_course_rm(t_picks, t_tscpt, courses)
 
-            for t_pick in t_picks:
-                if (coreqs_met(t_pick, t_picks, t_tscpt, courses) and not 
-                    has_antireq(t_plan[term["name"]], courses[t_pick])):
-                    t_plan[term["name"]].append(t_pick)
+            while bad_pick:
+                t_options.remove(bad_pick)
+                t_picks = term_picks(t_options, requirements, c_max)
+                bad_pick = find_course_rm(t_picks, t_tscpt, courses)
 
-            for course in t_plan[term["name"]]:
+            t_plan[term["name"]] = t_picks
+
+            for course in t_picks:
                 t_tscpt[course] = exp_grade
     return t_plan
 
@@ -183,3 +208,72 @@ def check_plan(plan: dict[str, list[str]],
             for course in plan[name]:
                 t_tscpt[course] = exp_grade
     return problems
+
+
+def find_term(plan: dict[str, list[str]], course: str) -> str | None:
+    """
+    Find the term a course is planned in.
+
+    Args:
+        plan: Term name -> courses, from undergrad_plan.
+        course: Course code to look for, like "MATH138".
+
+    Returns:
+        The term name, or None if the course isn't in the plan.
+    """
+    for term in plan:
+        if course in plan[term]:
+            return term
+    return None
+
+
+def drop_course(course: str,
+                plan: dict[str, list[str]],
+                stu_tscpt: dict[str, int],
+                courses: dict,
+                requirements: list[str],
+                terms: list[dict],
+                c_max: int,
+                exp_grade: int) -> dict:
+    """
+    Make a new plan after dropping one course.
+
+    Keeps earlier terms the same and plans later terms again.
+    Also drops any course that needed the dropped one as a coreq.
+
+    Args:
+        course: Course to drop, like "MATH138".
+        plan: The old plan, from undergrad_plan.
+        stu_tscpt: Course -> grade, for courses already taken.
+        courses: Course info from courses.json.
+        requirements: Courses to plan, most important first.
+        terms: Terms in order, same format as in undergrad_plan.
+        c_max: Max courses per term.
+        exp_grade: Grade assumed for planned courses.
+
+    Returns:
+        The new plan, in the same format as the old one.
+    """
+    drop_term = find_term(plan, course)
+    t_tscpt = dict(stu_tscpt)
+    new_plan = {}
+
+    for i, term in enumerate(terms):
+        name = term["name"]
+        new_plan[name] = list(plan[name])
+
+        if name == drop_term:
+            to_remove = course
+            while to_remove:
+                new_plan[name].remove(to_remove)
+                to_remove = find_course_rm(new_plan[name], t_tscpt, courses)
+
+        if not term["coop"]:
+            for t_course in new_plan[name]:
+                t_tscpt[t_course] = exp_grade
+
+        if name == drop_term:
+            later = undergrad_plan(t_tscpt, courses, requirements, terms[i + 1:], c_max, exp_grade)
+            new_plan.update(later)
+            return new_plan
+    return new_plan
