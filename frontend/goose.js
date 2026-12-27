@@ -38,10 +38,10 @@ async function post(path, data) {
   try {
     response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   } catch {
-    throw new Error("I can't reach the planner. Check that server.py is still running.");
+    throw new Error("I can't reach the planner. Check your internet, then try again.");
   }
-  const reply = await response.json();
-  if (!response.ok) throw new Error(reply.error);
+  const reply = await response.json().catch(() => ({ error: "The planner isn't answering right now. Try again in a minute." }));
+  if (!response.ok || reply.error) throw new Error(reply.error);
   return reply;
 }
 

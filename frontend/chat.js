@@ -368,6 +368,6 @@ $("restart").onclick = () => {
   $("text").focus();
 };
 
-fetch("/api/courses").then((r) => r.json()).then((found) => { courses = found.courses; specs = found.specs; sequences = found.sequences; draw(); }).catch(() => trouble("I can't reach the planner. Check that server.py is still running."));
+fetch("/api/courses").then((r) => r.json()).then((found) => { courses = found.courses; specs = found.specs; sequences = found.sequences; draw(); }).catch(() => trouble("I can't reach the planner. Check your internet, then refresh the page."));
 draw();
 if (matchMedia("(hover: hover)").matches) $("text").focus();

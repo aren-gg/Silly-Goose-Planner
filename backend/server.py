@@ -5,9 +5,12 @@ Run from the main folder: python backend/server.py
 Then open http://localhost:8000
 """
 import json
+import os
 import sys
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import BoundedSemaphore, Lock
 
 from agent import ai
 from changes import (KINDS, MAX_YEARS, add_required, move_class, put_class, remove_class,
@@ -22,9 +25,13 @@ from sequences import SEQUENCES, label_terms
 from specializations import SPECIALIZATIONS
 
 SITE = Path(__file__).parent.parent / "frontend"
-PORT = 8000
+PORT = int(os.environ.get("PORT", 8000))
 MAX_BODY = 50_000
 MAX_HISTORY = 6
+MAX_QUESTION = 1_000  # letters in one message to the AI
+MAX_LINE = 5  # AI messages running or waiting at once
+MAX_ASKS = 30  # AI messages one visitor can send in ASK_TIME
+ASK_TIME = 600  # seconds
 PAGES = {
     "/": ("index.html", "text/html"),
     "/plan": ("plan.html", "text/html"),
@@ -472,10 +479,38 @@ API = {"/api/plan": api_plan, "/api/move": api_move, "/api/drop": api_drop, "/ap
        "/api/find": api_find, "/api/course": api_course,
        "/api/start": api_start, "/api/read": api_read, "/api/ask": api_ask, "/api/help": api_help}
 USES_AI = ("/api/read", "/api/ask", "/api/help")
+LINE = BoundedSemaphore(MAX_LINE)
+AI_TURN = Lock()  # the AI answers one message at a time
+ASKS_LOCK = Lock()
+ASKS: dict[str, list[float]] = {}
+
+
+def can_ask(visitor: str, now: float) -> bool:
+    """
+    Check if a visitor can send another AI message, and count it.
+
+    Args:
+        visitor: Their IP address, like "100.64.0.1".
+        now: The time in seconds, from time.monotonic().
+
+    Returns:
+        False if they already sent MAX_ASKS messages in the last ASK_TIME
+        seconds.
+    """
+    with ASKS_LOCK:
+        for name in list(ASKS):
+            ASKS[name] = [sent for sent in ASKS[name] if now - sent < ASK_TIME]
+            if not ASKS[name]:
+                del ASKS[name]
+        if len(ASKS.get(visitor, [])) >= MAX_ASKS:
+            return False
+        ASKS.setdefault(visitor, []).append(now)
+        return True
 
 
 class Handler(BaseHTTPRequestHandler):
     """Send the page's files, and pass its requests to the functions above."""
+    timeout = 30  # seconds to wait for a slow visitor before hanging up
 
     def reply(self, status: int, body: bytes, kind: str) -> None:
         """
@@ -502,6 +537,34 @@ class Handler(BaseHTTPRequestHandler):
             data: What to send.
         """
         self.reply(status, json.dumps(data).encode(), "application/json")
+
+    def run_ai(self, data: dict) -> dict | None:
+        """
+        Run one of the AI functions when it's this message's turn.
+
+        Args:
+            data: What the page sent. Needs "question".
+
+        Returns:
+            What the function in API returns, or None if the message was
+            turned away. The visitor has then already been told why.
+        """
+        if len(str(data["question"])) > MAX_QUESTION:
+            self.reply_json(400, {"error": "That message is too long. Try a shorter one."})
+            return None
+        # Vercel puts the visitor's real address in X-Real-Ip, and the tunnel puts it in the other one
+        sent_by = self.headers.get("X-Real-Ip") or self.headers.get("X-Forwarded-For", self.client_address[0])
+        if not can_ask(sent_by.split(",")[-1].strip(), time.monotonic()):
+            self.reply_json(429, {"error": "That's a lot of messages. Give the goose a few minutes to rest."})
+            return None
+        if not LINE.acquire(blocking=False):
+            self.reply_json(503, {"error": "The goose is busy with other students. Try again in a minute."})
+            return None
+        try:
+            with AI_TURN:
+                return API[self.path](data)
+        finally:
+            LINE.release()
 
     def do_GET(self) -> None:
         """
@@ -549,13 +612,15 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         try:
-            self.reply_json(200, API[self.path](data))
+            answer = self.run_ai(data) if self.path in USES_AI else API[self.path](data)
+            if answer is not None:
+                self.reply_json(200, answer)
         except BrokenPipeError:
             pass
         except Exception as error:
             print(f"{self.path}: {type(error).__name__}: {error}", file=sys.stderr)
             if self.path in USES_AI:
-                self.reply_json(503, {"error": "The AI didn't answer. Open the Ollama app, then try again."})
+                self.reply_json(503, {"error": "The goose can't answer right now. Try again in a minute."})
             elif type(error) is ValueError:
                 self.reply_json(400, {"error": str(error)})
             else:
