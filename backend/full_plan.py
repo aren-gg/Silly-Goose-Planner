@@ -14,7 +14,7 @@ from graduation import (CORE, DEGREE_UNITS, ELECTIVES, TERM_COURSES, TERM_UNITS,
 from planner import (check_plan, coreqs_met, could_not_place, drop_course,
                      find_term, undergrad_plan)
 from rules import has_antireq, prereqs_to_text
-from sequences import YEARS, get_kind, get_labels
+from sequences import LEVELS, YEARS, get_kind, get_labels, starts_at
 from specializations import SPECIALIZATIONS, check_specialization
 
 # every course we have rules for: the required ones, then the electives
@@ -72,6 +72,8 @@ def get_term_level(state: dict, name: str) -> int:
         0 for 1A, 1 for 1B, 2 for 2A, and so on.
     """
     done = round(sum(get_units(c) for c in state["transcript"]) / (TERM_COURSES * 0.5))
+    if state.get("level"):
+        done = max(done, LEVELS.index(state["level"]))
     return done + sum(when(t["name"]) < when(name) and not t["coop"] for t in state["terms"])
 
 
@@ -193,12 +195,13 @@ def grow(state: dict) -> dict:
     """
     terms = state["terms"]
     coops = sum(t["coop"] for t in terms)
+    done = list(state["past"].values()).count("coop")
     while True:
         terms = add_term({"terms": terms})["terms"]
         if terms[-1]["name"] not in state["off"]:
             break
     kept = [t for t in terms if t["name"] not in state["off"]]
-    if 0 < coops < MAX_COOPS and not state["terms"][-1]["coop"]:
+    if 0 < coops < MAX_COOPS - done and not state["terms"][-1]["coop"]:
         kept[-1] = {**kept[-1], "coop": True}
     return {"terms": kept}
 
@@ -564,13 +567,14 @@ def list_terms(first: str, last: str) -> list[str]:
     return [f"{seasons[n % 3]} {n // 3}" for n in range(when(first), when(last) + 1)]
 
 
-def list_patterns(names: list[str], coop: bool) -> list[list[str]]:
+def list_patterns(names: list[str], coop: bool, done: int = 0) -> list[list[str]]:
     """
     List the ways to split the terms into study, co-op and time off.
 
     Args:
         names: Term names in order, from list_terms.
         coop: True if the student is in co-op.
+        done: How many work terms they already finished.
 
     Returns:
         One list per way, the best way first. Each has "study", "coop" or
@@ -579,7 +583,7 @@ def list_patterns(names: list[str], coop: bool) -> list[list[str]]:
     ways = []
     if coop:
         # work terms take turns with study terms, counting back from the last one
-        for works in range(min(MAX_COOPS, (len(names) - 1) // 2), -1, -1):
+        for works in range(min(max(0, MAX_COOPS - done), (len(names) - 1) // 2), -1, -1):
             work = {len(names) - 2 - 2 * i for i in range(works)}
             ways.append(["coop" if i in work else "study" for i in range(len(names))])
         return ways
@@ -609,13 +613,14 @@ def lay_out(settings: dict, first: str, year: int, coop: bool) -> dict:
     if coop and settings.get("sequence"):
         return follow_sequence(settings, first, year)
     units = sum(get_units(c) for c in settings["transcript"])
+    done = list(settings["past"].values()).count("coop")
     tries = []
     for season in ("Winter", "Spring", "Fall"):
         names = list_terms(first, f"{season} {year}")
         if not 0 < len(names) <= MAX_TERMS:
             continue
-        for way in list_patterns(names, coop):
-            enough = not coop or way.count("coop") >= min(MIN_COOPS, (len(names) - 1) // 2)
+        for way in list_patterns(names, coop, done):
+            enough = not coop or way.count("coop") >= min(MIN_COOPS - done, (len(names) - 1) // 2)
             tries += [(not enough, names, way, load) for load in LOADS
                       if way.count("study") * load * 0.5 + units >= DEGREE_UNITS - 1]
     tries.sort(key=lambda t: t[0])  # ways with enough work terms first
@@ -628,7 +633,7 @@ def lay_out(settings: dict, first: str, year: int, coop: bool) -> dict:
         if len(list_terms(first, f"Winter {year + 1}")) <= MAX_TERMS:
             return lay_out(settings, first, year + 1, coop)  # too soon, so try the next year
         names = [first, *list_terms(first, f"Fall {year}")[1:MAX_TERMS]]
-        way, load = list_patterns(names, coop)[-1], TERM_COURSES
+        way, load = list_patterns(names, coop, done)[-1], TERM_COURSES
         state = solve({**settings, **mk_terms(names, way), "load": load})
     return list_layout(state, names, load)
 
@@ -661,6 +666,8 @@ def follow_sequence(settings: dict, first: str, year: int) -> dict:
             state = solve({**settings, **mk_terms(names, way), "load": load, "fixed": True})
             if not (state["missing"] or state["no_room"] or state["problems"]):
                 return list_layout(state, names, load)
+        if starts_at(labels, first) == settings["level"]:
+            break  # this is the chart they're really on, so add terms after it
     state = solve({**settings, **mk_terms(names, way), "load": TERM_COURSES})
     return list_layout(state, names, TERM_COURSES)
 

@@ -21,7 +21,7 @@ function saveAnswers(answers) {
 // Turn the saved answers into what server.py expects.
 function settings(answers) {
   return {
-    transcript: Object.fromEntries(answers.taken.map((t) => [t.course, t.grade])),
+    transcript: Object.fromEntries(answers.taken.map((t) => [t.course, t.grade ?? answers.expGrade ?? 70])),
     requirements: answers.wants,
     terms: answers.terms.filter((t) => t.kind !== "off").map((t) => ({ name: t.name, season: t.season, coop: t.kind === "coop" })),
     off: answers.terms.filter((t) => t.kind === "off").map((t) => t.name),
@@ -30,6 +30,9 @@ function settings(answers) {
     sequence: answers.sequence ?? "",
     year: answers.year,
     load: answers.load,
+    level: answers.level ?? "",
+    took: answers.took ?? {},
+    ...(answers.past ? { past: answers.past } : {}),
   };
 }
 
@@ -83,56 +86,114 @@ function rich(text) {
 
 const GOOSE = `
   <button type="button" class="bird" aria-label="Poke the goose">
-    <svg class="head" viewBox="0 0 150 124" aria-hidden="true">
-      <path class="hair" d="M79 15C75 8 78 3 83 1M85 14c0-7 4-10 9-10"/>
-      <path class="beak low" d="M56 57C42 60 27 63 15 65c-2 3 1 5 5 5 14 0 27-1 38-4z"/>
-      <path class="beak" d="M55 43C40 45 23 51 8 60c-4 3-2 6 3 6 16-1 32-4 47-6z"/>
-      <path class="dark" d="M76 126V84C58 80 49 67 51 50c2-22 18-36 38-35 21 1 31 18 29 42l-4 69z"/>
-      <path class="chin" d="M75 68c8-9 24-7 30 5 3 8-2 14-12 14-12 0-24-9-18-19z"/>
-      <g class="open">
-        <circle class="eye" cx="62" cy="40" r="10"/><circle class="eye" cx="86" cy="38" r="13"/>
-        <circle class="pupil" cx="62" cy="40" r="4"/><circle class="pupil" cx="86" cy="38" r="5"/>
+    <svg viewBox="0 -12 310 354" aria-hidden="true">
+      <g class="all" transform="translate(310 0) scale(-1 1)">
+        <g class="leg far"><path class="line" d="M160 270L166 316"/><g transform="translate(162 326) scale(.9)"><path class="foot" d="M-5-14h11C16-8 34 0 45 9c4 4 0 8-5 7Q29 10 22 17c-3 4-8 4-10 0Q3 10-6 16c-5 3-10 2-10-3C-14 4-9-4-5-14z"/><path class="line toes" d="M6-3L31 9M0-1L8 11"/></g></g>
+        <g class="leg"><path class="line" d="M120 270L116 316"/><g transform="translate(110 326) scale(.9)"><path class="foot" d="M-5-14h11C16-8 34 0 45 9c4 4 0 8-5 7Q29 10 22 17c-3 4-8 4-10 0Q3 10-6 16c-5 3-10 2-10-3C-14 4-9-4-5-14z"/><path class="line toes" d="M6-3L31 9M0-1L8 11"/></g></g>
+        <path class="tail" d="M52 246C36 230 22 228 6 236c6 8 4 10-2 16 10 2 10 6 8 12 16 4 30 0 44-6z"/>
+        <path class="body" d="M46 250C62 216 112 200 164 212c34 8 42 36 22 56-26 26-98 28-124 6-8-6-18-14-16-24z"/>
+        <path class="belly" d="M53 264c42 14 96 8 144-16-1 8-5 14-11 20-26 26-98 28-124 6-4-3-7-6-9-10z"/>
+        <path class="line" d="M46 250C62 216 112 200 164 212c34 8 42 36 22 56-26 26-98 28-124 6-8-6-18-14-16-24z"/>
+        <path class="neck" d="M168 238C226 236 236 196 196 178 150 158 148 128 196 116 220 110 201 90 208 54"/>
+        <g class="wing"><path d="M150 226C128 212 92 214 54 230c6 5 9 6 14 7-6 4-6 6-3 11 6 1 10 1 15 0-3 5-1 9 4 12C112 268 142 256 154 240c4-6 2-11-4-14z"/><path class="line quill" d="M92 236c8 5 18 6 27 3M106 226c7 4 15 4 22 1"/></g>
+        <g class="lead"><g class="head">
+          <path class="beak low" d="M22 13C44 18 62 20 76 20c0 9-8 14-19 14-15 0-26-6-37-12z"/>
+          <path class="beak" d="M24-14C52-16 80-9 98 4c6 8 0 15-10 15C64 21 42 21 22 19z"/>
+          <path class="line hair" d="M-14-40c-8-8-6-18 4-22M-2-42c2-10 9-14 16-11"/>
+          <path class="dark" d="M-4-42C24-42 42-24 40 0 38 26 18 40-6 38-30 36-46 20-44-6-42-28-26-42-4-42z"/>
+          <path class="cheek" d="M-30 10C-28-4-12-6 0 4 10 14 4 32-10 32-22 30-32 24-30 10z"/>
+          <g class="open">
+            <circle class="eye" cx="27" cy="-25" r="16"/><circle class="eye" cx="-6" cy="-27" r="20.5"/>
+            <g class="pupil" data-x="25" data-y="-24" data-r="6"><circle cx="25" cy="-24" r="6"/><circle class="glint" cx="27" cy="-26.5" r="2"/></g>
+            <g class="pupil" data-x="-3" data-y="-26" data-r="7.5"><circle cx="-3" cy="-26" r="7.5"/><circle class="glint" cx="-.5" cy="-29" r="2.5"/></g>
+          </g>
+          <path class="shut" d="M-19-25c6 7 18 7 24 0M18-24c5 5 12 5 17 0"/>
+          <path class="brow" d="M-24-48L8-36M42-46L18-35"/>
+        </g></g>
       </g>
-      <path class="shut" d="M54 42c4 4 11 4 15 0M75 41c6 5 15 5 21 0"/>
-      <path class="brow" d="M50 24l16 9M98 20l-18 11"/>
-    </svg>
-    <span class="neck"></span>
-    <svg class="body" viewBox="0 0 400 236" aria-hidden="true">
-      <path class="leg" d="M172 160v34M224 158v36"/>
-      <path class="boot" d="M158 180h30l-1 42c0 4-2 6-6 6h-41c-7 0-8-9-2-13l19-9z"/>
-      <path class="boot" d="M210 180h30l-1 42c0 4-2 6-6 6h-41c-7 0-8-9-2-13l19-9z"/>
-      <path class="dark" d="M318 104c22-4 46-20 66-42 5-5 12 0 10 7-8 32-30 60-62 76z"/>
-      <path class="feather" d="M74 20C58 56 48 92 66 128c18 34 66 50 122 48 66-2 122-22 156-66 4-6-2-10-10-8-24 6-46 0-72-14-44-24-92-28-128-18-16 4-20-20-20-50z"/>
-      <path class="belly" d="M72 132c20 28 64 42 116 41 40-1 76-9 106-25-50 8-160 14-222-16z"/>
-      <path class="wing" d="M146 96c40-16 92-6 134 20-32 28-78 36-112 24-22-8-36-34-22-44z"/>
-      <path class="dark" d="M76-2h38c0 26 2 44 12 60-8 10-14 2-22 10-8 7-16 0-24 6-8-14-6-46-4-76z"/>
     </svg>
   </button>
   <span class="shout" role="status"></span>`;
 
 const SLEEP_AFTER = 25_000;
 
+// The neck is one thick line that code bends again and again. The head sits on
+// its end, so when the head moves, the neck follows like a noodle.
+function bendNeck(perch) {
+  const neck = perch.querySelector(".neck"), lead = perch.querySelector(".lead"), shout = perch.querySelector(".shout");
+  const FOOT = [168, 238], TOP = [208, 54];  // where the neck starts, and where it ends at rest
+  // how far each point of the line sits from a straight neck, and how far up it is
+  const BENDS = [[168, 238], [226, 236], [236, 196], [196, 178], [150, 158], [148, 128], [196, 116], [220, 110], [201, 90], [208, 54]]
+    .map(([x, y]) => { const up = (238 - y) / 184; return [up, x - 168 - up * 40]; });
+  const reach = document.body.classList.contains("chat-page") ? 1 : .3;  // little room above the goose on the plan page
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const head = perch.querySelector(".head");
+  const pupils = [...perch.querySelectorAll(".pupil")].map((node) => ({ node, x: +node.dataset.x, y: +node.dataset.y, reach: node.dataset.r * .9 }));
+  let farX = 0, farY = 0, gazeX = 0, gazeY = 0, tilt = 0;  // where to look, and where it is looking right now
+  let x = 0, y = 0, speedX = 0, speedY = 0, leanX = 0, leanY = 0, tall = 0, wobbly = 0, last;
+
+  function put(t) {
+    const tip = [TOP[0] + x, TOP[1] + y], high = FOOT[1] - tip[1];
+    const curl = Math.max(.15, Math.min(1.5, 1 - (high - 184) / 110));  // a stretched neck goes straight
+    const points = BENDS.map(([up, side]) => {
+      const sway = still ? 0 : Math.sin(t * 1.7 - up * 5) * 7 * Math.sin(up * Math.PI);
+      return `${(FOOT[0] + up * (tip[0] - FOOT[0]) + side * curl + sway).toFixed(1)} ${(FOOT[1] - up * high).toFixed(1)}`;
+    });
+    neck.setAttribute("d", `M${points[0]}C${points.slice(1).join(" ")}`);
+    lead.setAttribute("transform", `translate(${tip[0].toFixed(1)} ${(tip[1] - 14).toFixed(1)}) rotate(14) scale(.86)`);
+    if (reach === 1) shout.style.translate = `0 ${(Math.min(y, 0) * perch.offsetWidth / 310).toFixed(1)}px`;
+  }
+
+  function face(part, asleep) {
+    gazeX += (farX - gazeX) * part; gazeY += (farY - gazeY) * part;
+    for (const eye of pupils) {
+      const dx = gazeX - eye.x, dy = gazeY - eye.y, far = Math.hypot(dx, dy) || 1, move = Math.min(eye.reach, far / 12);
+      eye.node.setAttribute("transform", `translate(${((dx / far) * move).toFixed(2)} ${((dy / far) * move).toFixed(2)})`);
+    }
+    tilt += ((asleep ? 16 : Math.max(-12, Math.min(12, gazeY / 45))) - tilt) * part * .7;
+    head.setAttribute("transform", `rotate(${tilt.toFixed(2)})`);
+  }
+
+  function tick(now) {
+    requestAnimationFrame(tick);
+    const past = Math.min((now - (last ?? now)) / 1000, .03), t = now / 1000;
+    last = now;
+    tall = Math.max(0, tall - past);
+    const asleep = perch.classList.contains("asleep"), walking = perch.classList.contains("walking");
+    const goalX = asleep ? 34 : leanX + Math.sin(t * 1.1) * 4 + (walking ? 12 + Math.sin(t * 12) * 9 : 0);
+    const goalY = asleep ? 62 + Math.sin(t * 1.3) * 4 : tall ? -95 * reach : leanY + Math.sin(t * 1.9) * 3 + (walking ? Math.cos(t * 12) * 5 : 0);
+    // a loose spring, so the head overshoots and wobbles
+    const poked = now < wobbly, pull = asleep ? 14 : poked ? 130 : 45, drag = asleep ? 6 : poked ? 7 : 9;
+    speedX += ((goalX - x) * pull - speedX * drag) * past; x += speedX * past;
+    speedY += ((goalY - y) * pull - speedY * drag) * past; y += speedY * past;
+    face(1 - Math.exp(-past * 9), asleep);
+    put(t);
+  }
+  put(0);
+  if (!still) requestAnimationFrame(tick);
+  return {
+    watch(across, down) {
+      farX = across; farY = down;
+      leanX = Math.max(-16, Math.min(22, across / 30)); leanY = Math.max(-14 * reach, Math.min(20, down / 30));
+      if (still) face(1, false);
+    },
+    stretch() { tall = .28; wobbly = performance.now() + 1800; },
+  };
+}
+
 function wakeGoose(perch) {
   perch.innerHTML = GOOSE;
   const bird = perch.querySelector(".bird");
   const head = perch.querySelector(".head");
   const shout = perch.querySelector(".shout");
-  const pupils = [...perch.querySelectorAll(".pupil")].map((node) => ({ node, x: +node.getAttribute("cx"), y: +node.getAttribute("cy"), reach: +node.getAttribute("r") + 1.5 }));
+  const nod = bendNeck(perch);
   let pokes = 0;
   let calm, quiet, nap;
 
-  // Point both eyes at a spot on the screen.
+  // Look at a spot on the screen. bendNeck moves the eyes and head there smoothly.
   function look(x, y) {
-    const spot = new DOMPoint(x, y).matrixTransform(head.getScreenCTM().inverse());
-    for (const eye of pupils) {
-      const dx = spot.x - eye.x, dy = spot.y - eye.y;
-      const far = Math.hypot(dx, dy) || 1;
-      const move = Math.min(eye.reach, far / 12);
-      eye.node.style.transform = `translate(${(dx / far) * move}px, ${(dy / far) * move}px)`;
-    }
-    // tip the head a little, up or down, towards the same spot
-    const tilt = Math.max(-9, Math.min(9, (75 - spot.y) / 45));
-    head.style.rotate = `${tilt}deg`;
+    const spot = new DOMPoint(x, y).matrixTransform(perch.querySelector(".all").getScreenCTM().inverse());
+    nod.watch(spot.x - 214, spot.y - 40);
   }
 
   function stayAwake() {
@@ -153,10 +214,11 @@ function wakeGoose(perch) {
     clearTimeout(calm);
     calm = setTimeout(() => { pokes = 0; perch.classList.remove("angry"); }, 5000);
     perch.classList.toggle("angry", pokes >= 5);
-    say(pokes >= 8 ? "I have a union rep." : pokes >= 5 ? "Stop that. Go study." : "HONK!");
+    say(pokes >= 8 ? "Fine. 8:30 classes only." : pokes >= 5 ? "Stop that. Go study." : "HONK!");
     perch.classList.remove("honking");
     void perch.offsetWidth;  // restart the animation
     perch.classList.add("honking");
+    nod.stretch();
     honk(pokes);
   }
 

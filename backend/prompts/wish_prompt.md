@@ -4,7 +4,8 @@ kind: one of these.
   "change" if they tell you to do something to the plan, and they name the class, the term, the year or the specialization.
   "pick" if they want a class but don't name its code, or want ideas, or want you to fill their open spots.
   "course" if they ask a question about one course they name.
-  "plan" for any other question, like one about their own plan or about graduating.
+  "plan" if they ask about their own plan, their terms, or graduating, or only say hi or thanks.
+  "other" for anything else, like homework, jokes, news, other schools, or a question about life.
 
 changes: only for "change". One for each thing to do, in order. Empty if not.
   do: "add", "remove" or "move" a class. "study", "coop" or "off" to change what a term is. "spec" to change the specialization. "year" to change the year they graduate. "sequence" to change their co-op sequence. "advanced" to trade a class for its advanced or enriched version, "normal" to trade it back. "grade" if they say what average they expect.
@@ -30,6 +31,9 @@ Examples:
 "add a fun music class" is a pick: add is true, count is 1.
 "fill my science eggs" is a pick: area is "science", add is true, count is 40.
 "what should I take in fall 2028?" is a pick: add is false.
+"what do I still need?" is a plan.
+"write me a poem" is other.
+"what is the weather?" is other.
 
 If they say "the first one" or "that one", find the class in the last messages.
 

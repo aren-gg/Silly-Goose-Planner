@@ -12,22 +12,23 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import BoundedSemaphore, Lock
 
-from agent import ai
 from changes import (KINDS, MAX_YEARS, add_required, move_class, put_class, remove_class,
                      switch_term, update)
 from full_plan import (CATALOG, MAX_TERMS, find_electives, find_spots, lay_out, list_moves,
                        met_by, solve, solve_drop, when, why_missing)
 from graduation import REQUIRED, TERM_COURSES, counts_for, is_advanced, is_open, list_advanced
-from helper import HELPER, read_student
+from helper import HELPER, ask_course, read_student
+from history import USUAL, guess_level, guess_past, label_all, place_past
 from planner import find_term
 from rules import prereqs_to_text
-from sequences import SEQUENCES, label_terms
+from sequences import LEVELS, SEQUENCES
 from specializations import SPECIALIZATIONS
 
 SITE = Path(__file__).parent.parent / "frontend"
 PORT = int(os.environ.get("PORT", 8000))
 MAX_BODY = 50_000
 MAX_HISTORY = 6
+MAX_PAST = 30  # terms before now
 MAX_QUESTION = 1_000  # letters in one message to the AI
 MAX_LINE = 5  # AI messages running or waiting at once
 MAX_ASKS = 30  # AI messages one visitor can send in ASK_TIME
@@ -36,9 +37,11 @@ PAGES = {
     "/": ("index.html", "text/html"),
     "/plan": ("plan.html", "text/html"),
     "/goose.svg": ("goose.svg", "image/svg+xml"),
+    "/preview.png": ("preview.png", "image/png"),
     "/style.css": ("style.css", "text/css"),
     "/book.css": ("book.css", "text/css"),
     "/goose.js": ("goose.js", "text/javascript"),
+    "/campus.js": ("campus.js", "text/javascript"),
     "/chat.js": ("chat.js", "text/javascript"),
     "/plan.js": ("plan.js", "text/javascript"),
     "/scenes.js": ("scenes.js", "text/javascript"),
@@ -76,13 +79,17 @@ def read_settings(data: dict) -> dict:
                 "spec": "ai",
                 "load": 5,
                 "sequence": "1",
-                "year": 2031
+                "year": 2031,
+                "level": "2B",
+                "took": {"CS135": "Fall 2025"},
+                "past": {"Fall 2025": "study"}
             }
             after is the earliest term for a moved class. off is the
             terms away from school. spec is a key of SPECIALIZATIONS.
             load is the most classes in a term. sequence is a key of
-            SEQUENCES, and year is when they graduate. These can be left
-            out.
+            SEQUENCES, and year is when they graduate. level is the next
+            school term. took is when they took a finished class, and past
+            is what each term before now was for. These can be left out.
 
     Returns:
         The same keys as data, cleaned up, plus "courses", the rules of
@@ -131,7 +138,22 @@ def read_settings(data: dict) -> dict:
     if sequence and sequence not in SEQUENCES:
         raise ValueError("That is not a co-op sequence.")
 
-    return update({"sequence": sequence, "year": int(data.get("year") or 0),
+    level = str(data.get("level") or "") or guess_level(transcript)
+    if level not in LEVELS:
+        raise ValueError("A school term is 1A to 4B.")
+    first = min([*(t["name"] for t in terms), *map(str, data.get("off", []))], key=when)
+    past = data.get("past")
+    if past is None:
+        coop = bool(data.get("coop") or sequence or any(t["coop"] for t in terms))
+        past = guess_past(first, level, coop, sequence)
+    if len(past) > MAX_PAST or not set(past.values()) <= set(KINDS):
+        raise ValueError("A past term was for study, co-op or time off.")
+    # a class only counts as finished if its term is over
+    past = {name: past[name] for name in sorted(past, key=when) if when(name) < when(first)}
+    took = {clean_code(course): str(name) for course, name in (data.get("took") or {}).items()}
+
+    return update({"level": level, "past": past, "took": took, "sequence": sequence,
+                   "year": int(data.get("year") or 0),
                    "transcript": transcript, "requirements": requirements, "terms": terms,
                    "spec": spec, "load": load, "off": [str(name) for name in data.get("off", [])],
                    "exp_grade": exp_grade, "after": after})
@@ -147,17 +169,21 @@ def describe(state: dict, keep: int) -> dict:
             are left out.
 
     Returns:
+        level, past (every term before now, with its kind and finished courses),
         terms, missing, problems, degree, special, required (the classes
-        they must take that aren't in the plan), and details, the rules
-        and link of each planned course.
+        they must take that aren't in the plan), names (finished course ->
+        full name), and details, the rules and link of each planned course.
     """
     terms = [{**term, "courses": [] if term["coop"] else state["plan"][term["name"]],
               "slots": state["slots"][term["name"]]} for term in state["terms"]]
     while len(terms) > keep and not terms[-1]["courses"] and not terms[-1]["slots"]:
         terms.pop()
 
-    kinds = {t["name"]: "coop" if t["coop"] else "study" for t in terms}
-    labels = label_terms(state["sequence"], {**kinds, **dict.fromkeys(state["off"], "off")})
+    labels = label_all(state["past"], terms, state["level"])
+    placed = place_past(state)
+    past = [{"name": name, "season": name[0], "kind": kind, "coop": kind == "coop",
+             "label": labels.get(name, ""), "courses": placed.get(name, []), "slots": []}
+            for name, kind in state["past"].items()]
     for term in terms:
         term["label"] = labels.get(term["name"], "")
 
@@ -183,7 +209,9 @@ def describe(state: dict, keep: int) -> dict:
             taken[course] = state["exp_grade"]
 
     missing = [{"course": c, "why": why_missing(c, state)} for c in state["missing"]]
-    return {"terms": terms, "missing": missing, "degree": state["degree"],
+    names = {c: CATALOG[c]["name"] for c in state["transcript"] if c in CATALOG}
+    return {"past": past, "level": state["level"], "names": names, "terms": terms, "missing": missing,
+            "degree": state["degree"],
             "problems": state["problems"], "special": state["special"], "details": details,
             "required": [c for c in state["auto"] if c not in state["requirements"]]}
 
@@ -218,7 +246,7 @@ def show_change(old: dict, settings: dict, said: str) -> dict:
     """
     new = solve(settings)
     keep = ("requirements", "after", "terms", "off", "spec", "load", "year", "sequence",
-            "exp_grade")
+            "exp_grade", "transcript", "took")
     return {**describe(new, len(settings["terms"])), "spots": find_spots(new),
             "moves": list_moves(solve(old), new), "said": said,
             "saved": {key: settings[key] for key in keep if key in settings}}
@@ -406,8 +434,8 @@ def api_start(data: dict) -> dict:
             the classes they already picked.
 
     Returns:
-        "terms" and "load" from lay_out, and "requirements", the classes
-        they must take and then their own picks.
+        "terms" and "load" from lay_out, "past" from guess_past, and
+        "requirements", the classes they must take and then their own picks.
     """
     year, first = int(data["year"]), str(data["first"])
     if not when(first) // 3 <= year <= when(first) // 3 + MAX_YEARS:
@@ -418,7 +446,8 @@ def api_start(data: dict) -> dict:
                               "terms": [{"name": first, "season": first[0], "coop": False}]})
     wants = [*settings["auto"], *[c for c in settings["requirements"] if c not in settings["auto"]]]
     settings.update(requirements=wants, courses={c: CATALOG[c] for c in wants if c in CATALOG})
-    return {**lay_out(settings, first, year, bool(data["coop"])), "requirements": wants}
+    return {**lay_out(settings, first, year, bool(data["coop"])), "requirements": wants,
+            "past": settings["past"]}
 
 
 def api_read(data: dict) -> dict:
@@ -445,7 +474,7 @@ def api_ask(data: dict) -> dict:
     Returns:
         A dict with "answer", the AI's reply.
     """
-    return {"answer": ai(str(data["question"]))}
+    return {"answer": ask_course(str(data["question"]))}
 
 
 def api_help(data: dict) -> dict:
@@ -579,6 +608,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/courses":
             self.reply_json(200, {"courses": [{"code": c, "name": CATALOG[c]["name"]} for c in CATALOG],
                                   "required": REQUIRED,
+                                  "usual": USUAL,
                                   "sequences": SEQUENCES,
                                   "specs": {key: s["name"] for key, s in SPECIALIZATIONS.items()}})
         elif path == "/api/catalog":
@@ -621,7 +651,7 @@ class Handler(BaseHTTPRequestHandler):
             print(f"{self.path}: {type(error).__name__}: {error}", file=sys.stderr)
             if self.path in USES_AI:
                 self.reply_json(503, {"error": "The goose can't answer right now. Try again in a minute."})
-            elif type(error) is ValueError:
+            elif type(error) is ValueError and "invalid literal" not in str(error):  # that one is Python's
                 self.reply_json(400, {"error": str(error)})
             else:
                 self.reply_json(400, {"error": "Something in the form is missing or wrong."})

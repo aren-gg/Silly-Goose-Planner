@@ -16,6 +16,7 @@ from sequences import SEQUENCES
 from specializations import SPECIALIZATIONS
 
 MAX_YEARS = 5
+LATER = " You need it to graduate, so add it back later."
 KINDS = {"study": "a study term", "coop": "a co-op term", "off": "off"}
 
 
@@ -81,6 +82,8 @@ def put_class(settings: dict, course: str, term: str) -> tuple[dict, str]:
     Returns:
         The new settings, and what happened in one or two sentences.
     """
+    if term in settings["past"]:
+        return finish_class(settings, course, term)
     if course in settings["transcript"]:
         raise ValueError(f"You already finished {course}.")
     if course not in CATALOG:
@@ -109,6 +112,75 @@ def put_class(settings: dict, course: str, term: str) -> tuple[dict, str]:
     return settings, words + say_moves(old, new, course)
 
 
+def finish_class(settings: dict, course: str, term: str) -> tuple[dict, str]:
+    """
+    Save a class the student already took in a term that is over.
+
+    Args:
+        settings: Planner settings from read_settings.
+        course: Course they took, like "AFM101".
+        term: A key of settings["past"], like "Fall 2026".
+
+    Returns:
+        The new settings, and what happened in one or two sentences.
+    """
+    if course not in CATALOG and course not in settings["transcript"]:
+        raise ValueError(f"I can't add {course}. It isn't open to CS students, or I don't know it.")
+    if settings["past"][term] != "study":
+        raise ValueError(f"You had no classes in {term}. It was {KINDS[settings['past'][term]]}.")
+    if course in settings["transcript"] and settings["took"].get(course) == term:
+        raise ValueError(f"{course} is already in {term}.")
+    old = solve(settings)
+    # with no grade given, guess the one they usually get
+    new = redo_required(settings, {course: settings["exp_grade"], **settings["transcript"]},
+                        {**settings["took"], course: term})
+    return new, f"Got it, you took {course} in {term}.{say_moves(old, solve(new), course)}"
+
+
+def unfinish_class(settings: dict, course: str) -> tuple[dict, str]:
+    """
+    Take out a class the student said they finished.
+
+    Args:
+        settings: Planner settings from read_settings.
+        course: A finished course, like "PSYCH101".
+
+    Returns:
+        The new settings, and what happened in one or two sentences.
+    """
+    old = solve(settings)
+    new = redo_required(settings, {c: g for c, g in settings["transcript"].items() if c != course},
+                        {c: name for c, name in settings["took"].items() if c != course})
+    state = solve(new)
+    place = find_term(state["plan"], course)
+    words = f"Okay, you haven't taken {course}."
+    fits = f"so it's in {place} now" if place else "but it doesn't fit yet"
+    if course in new["requirements"]:
+        words += f" You need it, {fits}."
+    return new, words + say_moves(old, state, course)
+
+
+def redo_required(settings: dict, transcript: dict[str, int], took: dict[str, str]) -> dict:
+    """
+    Change the finished classes, and work out what they still must take.
+
+    Args:
+        settings: Planner settings from read_settings.
+        transcript: Every finished course -> grade.
+        took: Finished course -> the term they took it in.
+
+    Returns:
+        New settings, without the classes they don't need any more.
+    """
+    left = [c for c in settings["requirements"] if c not in transcript]
+    new = update(settings, transcript=transcript, took=took, requirements=left)
+    # finishing CS145 means they don't need CS135, and the other way around
+    kept = [c for c in left if c in new["auto"] or c not in settings["auto"]]
+    back = [c for c in new["auto"] if c not in settings["auto"] and c not in kept]
+    return update(new, requirements=[*back, *kept],
+                  after={c: name for c, name in settings["after"].items() if c in kept})
+
+
 def move_class(settings: dict, course: str, term: str) -> tuple[dict, str]:
     """
     Move a planned class to another term.
@@ -121,6 +193,10 @@ def move_class(settings: dict, course: str, term: str) -> tuple[dict, str]:
     Returns:
         The new settings, and what happened in one or two sentences.
     """
+    if term in settings["past"]:
+        return finish_class(settings, course, term)
+    if course in settings["transcript"]:
+        raise ValueError(f"You already finished {course}. If you didn't, tell me to drop it first.")
     old = solve(settings)
     if find_term(old["plan"], course) is None:
         raise ValueError(f"{course} is not in your plan.")
@@ -148,6 +224,8 @@ def remove_class(settings: dict, course: str) -> tuple[dict, str]:
     Returns:
         The new settings, and what happened in one or two sentences.
     """
+    if course in settings["transcript"]:
+        return unfinish_class(settings, course)
     if course not in settings["requirements"]:
         raise ValueError(f"{course} is not in your plan.")
     old = solve(settings)
@@ -155,7 +233,7 @@ def remove_class(settings: dict, course: str) -> tuple[dict, str]:
                       after={c: name for c, name in settings["after"].items() if c != course})
     words = f"{course} is gone."
     if course in settings["auto"]:
-        words += " You need it to graduate, so add it back later."
+        words += LATER
     return settings, words + say_moves(old, solve(settings), course)
 
 
@@ -363,7 +441,7 @@ def make_change(settings: dict, change: dict) -> tuple[dict, str]:
     if do in ("add", "remove", "move", "advanced", "normal") and not course:
         raise ValueError("Which class? Tell me its code, like CS348.")
     if do in ("move", *KINDS) and not re.fullmatch(r"(Winter|Spring|Fall) \d{4}", term):
-        raise ValueError("Which term? Tell me its name, like Fall 2028.")
+        raise ValueError("Which term? Tell me, like Fall 2028 or 2A.")
     if do == "add":
         return put_class(settings, course, term)
     if do == "remove":

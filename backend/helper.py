@@ -13,12 +13,14 @@ from langgraph.graph import StateGraph, START, END
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel
 
-from agent import LLM, TakenCourse, ai
-from changes import join_names, make_change, put_class
+from agent import INDEX, LLM, TakenCourse
+from changes import LATER, join_names, make_change, put_class
 from full_plan import CATALOG, find_electives, get_subject, solve
 from graduation import counts_for, get_units
+from history import label_all
 from planner import find_term
 from rules import prereqs_to_text
+from search import search_courses
 from sequences import SEQUENCES
 from specializations import SPECIALIZATIONS, get_group
 
@@ -27,6 +29,15 @@ READ_PROMPT = (PROMPTS / "read_prompt.md").read_text()
 WISH_PROMPT = (PROMPTS / "wish_prompt.md").read_text()
 PICK_PROMPT = (PROMPTS / "pick_prompt.md").read_text()
 PLAN_PROMPT = (PROMPTS / "plan_prompt.md").read_text()
+COURSE_PROMPT = (PROMPTS / "course_prompt.md").read_text()
+VOICE = (PROMPTS / "voice.md").read_text()
+UNSURE = "I don't know."
+# there are no facts about these, and the AI makes them up
+OPINIONS = (r"\b(hard(er|est)?|eas(y|ier|iest)|difficult|bird|fun|boring|worth|best|worst|better|profs?|"
+            r"professors?|average|workload|useful|jobs?|salary)\b")
+HELLO = r"^\W*(hi+|hey+|hello|yo|honk|thanks?|thank you|thx|ty)( goose| so much| a lot)?\W*$"
+# the official pages saved for search, by course
+SAVED = {page.metadata["course"]: page.text for page in INDEX.docstore.docs.values()}
 MAX_PICKS = 3
 MAX_ADD = 40
 IDEAS = "Nothing matches that exactly, but any of these would fit."
@@ -46,6 +57,18 @@ AREA_WORDS = {"arts": r"\barts?\b", "science": r"\bscien", "cs": r"\bcs\b|comput
 ALL_WORDS = r"\b(all|every|everything|rest)\b"
 PLACES = {"first": 0, "second": 1, "third": 2, "last": -1}
 CODE = r"\b([A-Za-z]{2,8}) ?(\d{3}[A-Za-z]?)\b"
+SUBJECTS = {get_subject(course) for course in CATALOG}
+TERM = r"\b(winter|spring|summer|fall|autumn)( term)?( of)? (20\d\d)\b"
+LEVEL = r"\b((winter|spring|summer|fall|autumn) )?([1-4][ab])\b( term)?"
+NEAR = r"\b(last|next) (fall|autumn|winter|spring|summer)\b(?! \d)"
+SAME = {"Summer": "Spring", "Autumn": "Fall"}
+WHEN_WORDS = r"\b(winter|spring|summer|fall|autumn|next|last)\b"
+SWAP_WORDS = r"\b(swap|switch|replace|instead of|trade)\b"
+ADD_WORDS = r"\b(add|put)\b"
+TOOK_WORDS = r"\b(took|finished|passed|completed)\b"
+NOT_TAKEN = (r"\b(didn'?t|did not|haven'?t|have not|never) "
+             r"(take|taken|took|finish|finished|do|done|pass|passed)\b")
+LIKE_WORDS = r"\b(like|similar)\b"  # "something like CS341" is not CS341
 
 
 # Pydantic stuff
@@ -66,7 +89,7 @@ class Change(BaseModel):
 
 
 class Wish(BaseModel):
-    kind: Literal["change", "pick", "course", "plan"]
+    kind: Literal["change", "pick", "course", "plan", "other"]
     changes: list[Change]
     words: list[str]
     area: Literal["arts", "science", "cs", "communication", "specialization"] | None
@@ -161,6 +184,93 @@ def find_idea(question: str, history: list[str]) -> str:
     return ideas[spot] if spot < len(ideas) else ""
 
 
+def name_terms(question: str, settings: dict, plan: dict) -> str:
+    """
+    Swap names like "fall 1A" for the real term, so nothing has to guess.
+
+    Args:
+        question: What the student typed, like "add AFM101 to my 1a".
+        settings: Planner settings from read_settings.
+        plan: The finished state from solve.
+
+    Returns:
+        The same message with full term names, like "add AFM101 to my
+        Fall 2026".
+    """
+    labels = label_all(settings["past"], plan["terms"], settings["level"])
+    names = {label: name for name, label in labels.items()}
+
+    def full(found: re.Match) -> str:
+        season = found.group(1).title()
+        return f"{SAME.get(season, season)} {found.group(4)}"
+
+    def near(found: re.Match) -> str:
+        season = found.group(2).title()
+        season = SAME.get(season, season)
+        last = found.group(1).lower() == "last"
+        terms = list(settings["past"])[::-1] if last else [t["name"] for t in plan["terms"]]
+        return next((name for name in terms if name.startswith(season)), found.group())
+
+    question = re.sub(NEAR, near, question, flags=re.I)
+    question = re.sub(LEVEL, lambda m: names.get(m.group(3).upper(), m.group()), question, flags=re.I)
+    return re.sub(TERM, full, question, flags=re.I)
+
+
+def fix_changes(wish: Wish, question: str, term: str) -> tuple[str, list[dict]]:
+    """
+    Make the changes match the classes and terms the student typed.
+
+    The small AI swaps in other classes and terms, so their words win.
+
+    Args:
+        wish: What the AI read from the message.
+        question: The message, from name_terms.
+        term: The term they tapped, or "".
+
+    Returns:
+        The kind of wish, and its changes.
+    """
+    words = question.lower()
+    codes = [(subject.upper(), number.upper()) for subject, number in re.findall(CODE, question)]
+    named = list(dict.fromkeys(a + b for a, b in codes if a in SUBJECTS))
+    said = {f"{season.title()} {year}" for season, _, _, year in re.findall(TERM, words)}
+    kind, changes = wish.kind, [c.model_dump() for c in wish.changes]
+    wants = re.search(ADD_WORDS, words) or (kind == "pick" and wish.add)
+    asks = "?" in question or re.match(r"\s*(what|when|which|who|how|is|are|do|does|did|have)\b", words)
+    words = words.replace("\u2019", "'")
+    if named and not asks and re.search(NOT_TAKEN, words):
+        return "change", [{"do": "remove", "course": code, "term": None, "value": None} for code in named]
+    if named and not asks and re.search(TOOK_WORDS, words) and not wants:
+        # with no term, "move" asks which one
+        kind, changes = "change", [{"do": "add" if said else "move", "course": named[0],
+                                    "term": None, "value": None}]
+    if named and kind in ("pick", "other") and wants and not re.search(LIKE_WORDS, words):
+        kind, changes = "change", [{"do": "add", "course": named[0], "term": None, "value": None}]
+    if kind != "change":
+        return kind, changes
+
+    if named:
+        verbs = {c["do"] for c in changes if c["course"]}
+        if len(verbs) == 1 and verbs <= {"add", "move", "remove"}:
+            first = next(c for c in changes if c["course"])
+            terms = {re.sub(r"\W", "", c["course"]).upper(): c["term"] for c in changes if c["course"]}
+            rest = [c for c in changes if not c["course"]]
+            changes = [{**first, "course": code, "term": terms.get(code, first["term"])}
+                       for code in named] + rest
+        else:
+            changes = [c for c in changes
+                       if not c["course"] or re.sub(r"\W", "", c["course"]).upper() in named]
+    for step in changes:
+        if step["do"] in ("add", "move") and len(said) == 1:
+            step["term"] = next(iter(said))
+        elif step["do"] == "add" and not said and not re.search(WHEN_WORDS, words):
+            step["term"] = term
+    # it also repeats itself, so only the last thing it says about a term counts
+    kinds = {c["term"]: c for c in changes if c["do"] in ("study", "coop", "off")}
+    kinds = {name: c for name, c in kinds.items() if name in said or not said}
+    return kind, [c for c in changes if c["do"] not in ("study", "coop", "off")] + list(kinds.values())
+
+
 def read_wish(state: HelpState) -> dict:
     """
     Work out what the student wants.
@@ -172,23 +282,29 @@ def read_wish(state: HelpState) -> dict:
         kind, changes, words, area, add, count, part and term. See
         wish_prompt.md.
     """
+    if re.search(HELLO, state["question"].lower()):
+        return {"kind": "other"}
     idea = find_idea(state["question"], state["history"])
     if idea:
         step = {"do": "add", "course": idea, "term": state["term"], "value": None}
         return {"kind": "change", "changes": [step]}
     plan = state["plan"]
+    question = name_terms(state["question"], state["settings"], plan)
     terms = "\n".join(f"{t['name']}: {'co-op' if t['coop'] else ', '.join(plan['plan'][t['name']])}"
                       for t in plan["terms"])
     prompt = WISH_PROMPT.format(specs=", ".join(SPECIALIZATIONS), plan=terms,
                                 history="\n".join(state["history"]) or "none",
-                                question=state["question"])
+                                question=question)
     wish = Wish.model_validate(LLM.with_structured_output(Wish).invoke(prompt))
     names = [t["name"] for t in plan["terms"] if not t["coop"]]
-    words = state["question"].lower()
+    words = question.lower()
     area = wish.area if wish.area and re.search(AREA_WORDS[wish.area], words) else ""
-    # the kind they name wins over the egg they tapped
+    # the kind they name wins over the spot they tapped
     part = next(iter(list_open(plan, area)), "") if area else state["part"]
-    changes = [c.model_dump() for c in wish.changes]
+    kind, changes = fix_changes(wish, question, state["term"])
+    said = [name for name in state["settings"]["past"] if name.lower() in words]
+    if kind == "pick" and said:  # that term is over, so they have to say what they took
+        kind, changes = "change", [{"do": "add", "course": None, "term": said[0], "value": None}]
     year = re.search(r"\b20\d\d\b", words)
     sequence = re.search(r"\b(?:sequence|seq)\s*#?([1-4])\b", words)
     grade = re.search(r"\b(100|[5-9]\d)\b", words)
@@ -204,7 +320,7 @@ def read_wish(state: HelpState) -> dict:
             step["value"] = grade.group()
         if step["do"] in ("advanced", "normal") and bool(harder) != bool(normal):
             step["do"] = "advanced" if harder else "normal"
-    return {"kind": wish.kind, "changes": changes, "words": wish.words, "area": area, "add": wish.add,
+    return {"kind": kind, "changes": changes, "words": wish.words, "area": area, "add": wish.add,
             "count": MAX_ADD if re.search(ALL_WORDS, words) else max(1, wish.count), "part": part,
             "term": wish.term if wish.term in names else state["term"]}
 
@@ -223,14 +339,24 @@ def change(state: HelpState) -> dict:
         changed.
     """
     settings, words, show = state["settings"], [], ""
-    for step in state["changes"]:
+    # classes they already took go first, since those can change what they still need
+    steps = sorted(state["changes"],
+                   key=lambda step: step["do"] != "add" or step["term"] not in settings["past"])
+    for step in steps:
         try:
             settings, said = make_change(settings, step)
             plan = solve(settings)["plan"]
             show = find_term(plan, (step["course"] or "").replace(" ", "").upper()) or step["term"] or show
         except ValueError as error:
             said = str(error)
+            gone = [other["course"] for other in steps if other["do"] == "remove"]
+            if step["do"] == "add" and gone and re.search(SWAP_WORDS, state["question"], re.I):
+                # a swap does both halves or neither, so they never lose a class
+                return {"settings": state["settings"], "picks": [], "show": "",
+                        "answer": f"{said} So I left {join_names(gone)} where it is."}
         words.append(said)
+    # "swap A for B" can mean they don't need A any more
+    words = [line if line.split()[0] in settings["auto"] else line.replace(LATER, "") for line in words]
     return {"settings": settings, "picks": [], "show": show,
             "answer": "\n".join(words) or "Tell me which class or term to change."}
 
@@ -365,11 +491,116 @@ def find_more(state: HelpState, plan: dict, part: str, tried: set[str]) -> list[
     return [min(spare)[-1]] if spare else []
 
 
+def clean_answer(answer: str) -> str:
+    """
+    Tidy a reply, and cut it to "I don't know." when the AI isn't sure.
+
+    The small AI likes to say it doesn't know and then guess anyway.
+
+    Args:
+        answer: What the AI wrote.
+
+    Returns:
+        The answer on one line with no bold or long dashes, or UNSURE.
+    """
+    answer = re.sub(r"\s+", " ", answer.replace("\u2019", "'").replace("**", "")).strip()
+    answer = re.sub(r" ?\u2014 ?", ", ", answer)
+    answer = re.sub(r"^(Yes|No) (?=[A-Z])", r"\1. ", answer)
+    unsure = re.search(r"\bi (don't|do not) (know|have)\b|\bnot sure\b|\bfacts\b", answer.lower())
+    return UNSURE if unsure or not answer else answer
+
+
+def say_needs(course: str) -> str:
+    """
+    Say a course's prerequisites the way a person would.
+
+    Args:
+        course: A key of CATALOG, like "CS341".
+
+    Returns:
+        Text like "CS240 or CS240E, plus MATH239 or MATH249", or "" for
+        none.
+    """
+    groups = prereqs_to_text(CATALOG[course]["prereqs"]).split(" AND ")
+    return ", plus ".join(group.strip("()") for group in groups)
+
+
+def get_facts(course: str) -> str:
+    """
+    Write down everything the planner knows about one course.
+
+    Args:
+        course: A key of CATALOG, like "CS341".
+
+    Returns:
+        One fact per line, with the official page's text if it is saved.
+    """
+    info = CATALOG[course]
+    lines = [f"{course} is called {info['name']}.",
+             f"Runs in: {join_names([SEASONS[s] for s in info['terms']]) or 'unknown'}",
+             f"Prerequisites: {say_needs(course) or 'none'}",
+             f"Take at the same time: {', '.join(info.get('coreqs', [])) or 'none'}",
+             f"Can't also take: {', '.join(info['antireqs']) or 'none'}",
+             f"Units: {get_units(course)}"]
+    if info.get("note"):
+        lines.append(f"Note: {info['note']}")
+    if course in SAVED:
+        lines.append(f"Official page: {SAVED[course]}")
+    return "\n".join(lines)
+
+
+def ask_course(question: str, plan: dict | None = None) -> str:
+    """
+    Answer a question about courses, using only the planner's own facts.
+
+    If they don't name a course, it looks for close ones first.
+
+    Args:
+        question: What the student typed, like "What is CS246 about?"
+        plan: The finished state from solve, or None if there isn't one yet.
+
+    Returns:
+        A short answer with links, or UNSURE.
+    """
+    named = ["".join(parts).upper() for parts in re.findall(CODE, question)]
+    known = [course for course in dict.fromkeys(named) if course in CATALOG][:MAX_PICKS]
+    if (named and not known) or re.search(OPINIONS, question.lower()):
+        return UNSURE
+    known = known or [hit["course"] for hit in search_courses(INDEX, question)
+                      if hit["course"] in CATALOG]
+    if not known:
+        return UNSURE
+    facts = "\n\n".join(get_facts(course) for course in known)
+    if plan:
+        for course in known:
+            place = "already finished" if course in plan["transcript"] else find_term(plan["plan"], course)
+            facts += f"\n{course} in the student's plan: {place or 'not taken and not in the plan'}"
+    prompt = COURSE_PROMPT.format(voice=VOICE, facts=facts, question=question)
+    answer = clean_answer(LLM.invoke(prompt).text)
+    said = {"".join(parts).upper() for parts in re.findall(CODE, answer)}
+    real = {"".join(parts).upper() for parts in re.findall(CODE, facts)}
+    if answer == UNSURE or not said <= real:
+        return UNSURE
+    links = [course for course in known if course in said] or (known if named else [])
+    return answer + "".join(f" [{course}]({CATALOG[course]['link']})" for course in links)
+
+
 def answer_course(state: HelpState) -> dict:
     """
-    Answer a question about one course from the official pages.
+    Answer a question about a course.
 
-    If the search finds other courses instead, it gives the course's rules.
+    Args:
+        state: Needs question and plan.
+
+    Returns:
+        A dict with "answer", and no picks.
+    """
+    return {"answer": ask_course(state["question"], state["plan"]), "picks": []}
+
+
+def answer_other(state: HelpState) -> dict:
+    """
+    Answer hi and thanks, and say "I don't know." to anything else.
 
     Args:
         state: Needs question.
@@ -377,17 +608,8 @@ def answer_course(state: HelpState) -> dict:
     Returns:
         A dict with "answer", and no picks.
     """
-    named = ["".join(parts).upper() for parts in re.findall(CODE, state["question"])]
-    course = next((c for c in named if c in CATALOG), "")
-    answer = ai(state["question"])
-    if course and course not in answer.replace(" ", ""):
-        # the search doesn't have this course, so give its rules
-        info = CATALOG[course]
-        needs = prereqs_to_text(info["prereqs"])
-        runs = join_names([SEASONS[s] for s in info["terms"]])
-        answer = (f"{course} is {info['name']}. It runs in {runs}."
-                  + (f" You need {needs} first." if needs else "") + f" [Course page]({info['link']})")
-    return {"answer": answer, "picks": []}
+    hello = re.search(HELLO, state["question"].lower())
+    return {"answer": "Honk! What should we change?" if hello else UNSURE, "picks": []}
 
 
 def answer_plan(state: HelpState) -> dict:
@@ -400,25 +622,29 @@ def answer_plan(state: HelpState) -> dict:
     Returns:
         A dict with "answer", and no picks.
     """
+    if re.search(OPINIONS, state["question"].lower()):
+        return {"answer": UNSURE, "picks": []}
     plan = state["plan"]
     special = plan["special"]
     groups = special["groups"] if special else []
     names = {**{p["id"]: p["name"] for p in plan["degree"]["parts"]}, "deep": "Arts or science, 200 and up",
              "arts2": "Arts and business, 200 and up", "science2": "Science, 200 and up"}
-    still = [f"{g['open']} of {g['name']}" for g in groups if g["open"]]
+    still = [(g["open"], g["name"]) for g in groups if g["open"]]
+    still += [(n, names[part]) for part, n in plan["degree"]["left"].items() if n]
+    most = sorted(still, reverse=True)[:2]
     parts = {p["id"]: p["open"] for p in plan["degree"]["parts"]}
     breadth = 8 - parts["arts"] - parts["science"] - parts["either"]
-    still += [f"{n} of {names[part]}" for part, n in plan["degree"]["left"].items() if n]
-    prompt = PLAN_PROMPT.format(special=special["name"] if special else "none",
-                                finished=", ".join(plan["transcript"]) or "nothing yet",
-                                plan=plan["plan"],
-                                open="; ".join(still) or "nothing",
-                                units=plan["degree"]["units"], breadth=breadth,
-                                depth=int(plan["degree"]["deep"] / 0.5),
-                                end=next((t["name"] for t in reversed(plan["terms"])
-                                          if not t["coop"]), "unknown"),
-                                question=state["question"])
-    return {"answer": LLM.invoke(prompt).text, "picks": []}
+    depth = int(plan["degree"]["deep"] / 0.5)
+    prompt = PLAN_PROMPT.format(
+        voice=VOICE, special=special["name"] if special else "none",
+        finished=", ".join(plan["transcript"]) or "nothing yet", plan=plan["plan"],
+        total=sum(n for n, _ in still), open="; ".join(f'"{name}" ({n} left)' for n, name in most) or "none",
+        units=plan["degree"]["units"],
+        breadth="done" if breadth >= 8 else f"not done, {breadth} of 8 arts and science classes picked",
+        depth="done" if depth >= 2 else f"not done, {depth} of 2 classes at 200-level or higher picked",
+        end=next((t["name"] for t in reversed(plan["terms"]) if not t["coop"]), "unknown"),
+        question=state["question"])
+    return {"answer": clean_answer(LLM.invoke(prompt).text), "picks": []}
 
 
 def next_step(state: HelpState) -> str:
@@ -429,11 +655,12 @@ def next_step(state: HelpState) -> str:
         state: Needs kind.
 
     Returns:
-        "change", "search", "answer_course" or "answer_plan", the name of
-        the next node.
+        "change", "search", "answer_course", "answer_plan" or
+        "answer_other", the name of the next node.
     """
     return {"change": "change", "pick": "search",
-            "course": "answer_course", "plan": "answer_plan"}[state["kind"]]
+            "course": "answer_course", "plan": "answer_plan",
+            "other": "answer_other"}[state["kind"]]
 
 
 def after_choice(state: HelpState) -> str:
@@ -454,7 +681,7 @@ def mk_helper() -> CompiledStateGraph:
     Build the LangGraph helper.
 
     It sorts the message, then changes the plan, finds classes, answers
-    about a course, or answers about the plan.
+    about a course, answers about the plan, or says it doesn't know.
 
     Returns:
         The graph, ready for .invoke({"question": "...", "history": [],
@@ -469,16 +696,19 @@ def mk_helper() -> CompiledStateGraph:
     builder.add_node(add_picks)
     builder.add_node(answer_course)
     builder.add_node(answer_plan)
+    builder.add_node(answer_other)
 
     builder.add_edge(START, "read_wish")
     builder.add_conditional_edges("read_wish", next_step,
-                                  ["change", "search", "answer_course", "answer_plan"])
+                                  ["change", "search", "answer_course", "answer_plan",
+                                   "answer_other"])
     builder.add_edge("search", "choose")
     builder.add_conditional_edges("choose", after_choice, ["add_picks", END])
     builder.add_edge("change", END)
     builder.add_edge("add_picks", END)
     builder.add_edge("answer_course", END)
     builder.add_edge("answer_plan", END)
+    builder.add_edge("answer_other", END)
     return builder.compile()
 
 

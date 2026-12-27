@@ -1,4 +1,4 @@
-// The drawings on the plan page: one landscape per season, the nest, and the co-op desk.
+// The drawings on the plan page: one landscape per season, and the co-op desk.
 
 // Each landscape is 500 wide and 170 tall. The sky is the page colour behind it.
 const LAND = {
@@ -28,16 +28,6 @@ const SKY = { Winter: "#cbe5f5", Spring: "#dccdf6", Fall: "#ffe3b3" };
 const GROUND = { Winter: "#fff", Spring: "#b5d692", Fall: "#dd9d57" };
 
 const land = (season) => `<svg class="land" viewBox="0 0 500 170" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${LAND[season]}</svg>`;
-
-// The back rim sits behind the eggs, and the bowl in front of them.
-const NEST = `<svg class="straw back" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
-  <path d="M8 18C36 4 264 4 292 18C264 34 36 34 8 18z"/>
-</svg>
-<svg class="straw" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">
-  <path class="bowl" d="M8 18C36 34 264 34 292 18C290 42 254 58 204 58H96C46 58 10 42 8 18z"/>
-  <path class="twig" d="M13 28C46 43 254 43 287 28M24 40C64 52 236 52 276 40"/>
-  <path class="twig" d="M34 28l12 8M72 32l12 8M112 34l12 8M176 42l12-8M216 40l12-8M254 36l12-8M62 45l10 7M104 48l10 6M186 54l10-6M228 52l10-7"/>
-</svg>`;
 
 const DESK = `<svg class="desk" viewBox="0 0 190 104" aria-hidden="true">
   <path d="M22 66v36M168 66v36" stroke-width="6"/>

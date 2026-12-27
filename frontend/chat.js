@@ -1,10 +1,13 @@
 // The goose asks one question at a time. The answers are saved, and /plan reads them.
 
 const MAX_RESULTS = 6;
-const ORDER = ["year", "taken", "grades", "spec", "coop"];
+const ORDER = ["level", "coop", "spec", "taken"];
+const LEVELS = ["1A", "1B", "2A", "2B", "3A", "3B", "4A", "4B"];
 
 let courses = [];
 let sequences = {};  // "1" -> its terms, like ["1A", "1B", "WT1", ...]
+let required = [];   // rows that count as the same class, like ["CS135", "CS145"]
+let usual = {};      // "1A" -> the required classes most people take then
 let specs = {};      // "ai" -> "Artificial Intelligence"
 let answers = loadAnswers() || fresh();
 let asides = [];     // course questions and problems, shown after the answers
@@ -13,7 +16,7 @@ let picked = 0;      // which result is highlighted
 let waiting = false;
 
 function fresh() {
-  return { year: null, taken: [], spec: "", coop: false, sequence: "", wants: [], terms: [], done: {} };
+  return { level: "", year: null, taken: [], spec: "", coop: false, sequence: "", wants: [], terms: [], took: {}, done: {} };
 }
 
 // The next school term, like "Winter 2027".
@@ -23,31 +26,65 @@ function nextTerm() {
   return `${["Winter", "Spring", "Fall"][season % 3]} ${now.getFullYear() + (season === 3)}`;
 }
 
-const thisYear = () => Number(nextTerm().split(" ")[1]);
+// 1A always starts in the fall.
+function firstTerm() {
+  const [season, year] = nextTerm().split(" ");
+  return answers.level === "1A" ? `Fall ${year}` : `${season} ${year}`;
+}
+
+// The year their co-op sequence ends, or undefined if it doesn't line up with the term they're starting.
+function endYear() {
+  const labels = answers.coop && sequences[answers.sequence]?.terms;
+  if (!labels) return undefined;
+  const [season, year] = firstTerm().split(" ");
+  const now = Number(year) * 3 + ["Winter", "Spring", "Fall"].indexOf(season);
+  for (let start = Number(year) - 5; start <= year; start++) {
+    const at = now - (start * 3 + 2);
+    if (at >= 0 && labels.slice(at).find((label) => /^\d/.test(label)) === answers.level) return start + 5;
+  }
+}
+
+const thisYear = () => Number(firstTerm().split(" ")[1]);
 const isYear = (year) => Number.isInteger(year) && year >= thisYear() && year <= thisYear() + 5;
+
+// About when they'll finish: three terms a year with co-op, and two without.
+const guessYear = () => thisYear() + Math.ceil((7 - LEVELS.indexOf(answers.level)) / (answers.coop ? 1.5 : 2));
 const isGrade = (grade) => Number.isInteger(grade) && grade >= 0 && grade <= 100;
-const noGrade = () => answers.taken.find((t) => !isGrade(t.grade));
+
+// The required classes for the terms they've done, without the ones they already added.
+function missingUsual() {
+  const have = new Set(answers.taken.map((t) => t.course));
+  const same = (course) => required.find((row) => row.includes(course)) ?? [course];
+  return LEVELS.slice(0, Math.max(0, LEVELS.indexOf(answers.level))).flatMap((level) => usual[level] ?? []).filter((course) => !same(course).some((c) => have.has(c)));
+}
+
+function addUsual() {
+  answers.taken.push(...missingUsual().map((course) => ({ course, grade: null })));
+  answers.wants = answers.wants.filter((course) => !answers.taken.some((t) => t.course === course));
+  saveAnswers(answers);
+  draw();
+  $("text").focus();
+}
 const list = (codes) => codes.map(pretty).join(", ");
 
 /* ---------- the questions ---------- */
 
 const STEPS = {
-  year: {
-    ask: "When Do You Graduate?",
+  level: {
+    ask: "Which School Term Is Next for You?",
     box: "Or describe yourself in a sentence",
-    answer: () => `Graduate in ${answers.year}`,
-    quick: () => [...[1, 2, 3, 4, 5].map((n) => [String(thisYear() + n), () => set("year", thisYear() + n)]), ["Show Me an Example", example, "link"]],
+    answer: () => `${answers.level} Is Next`,
+    quick: () => [...LEVELS.map((level) => [level, () => set("level", level)]), ["Show Me an Example", example, "link"]],
   },
-  taken: {
-    ask: "Which Classes Have You Finished?",
-    box: "Try CS 135",
-    answer: () => (answers.taken.length ? answers.taken.map((t) => `${pretty(t.course)}${isGrade(t.grade) ? ` (${t.grade})` : ""}`).join(", ") : "No Classes Yet"),
-    quick: () => (answers.taken.length ? [[`That's All ${answers.taken.length === 1 ? "1 Class" : `${answers.taken.length} Classes`}`, () => finish("taken"), "button go"]] : [["None Yet", () => finish("taken")]]),
-  },
-  grades: {
-    ask: () => `What Did You Get in ${pretty(noGrade()?.course ?? "")}?`,
-    box: "Your grade, like 75",
-    skip: () => !noGrade(),
+  coop: {
+    ask: "Which Co-\u2060op Sequence Are You In?",
+    more: () => el("p", { className: "legend" }, el("i"), "School", el("i", { className: "work" }), "Co-op", el("i", { className: "off" }), "Term Off"),
+    box: "Sequence 1, 2, 3 or 4",
+    answer: () => (!answers.coop ? "No Co-op" : answers.sequence ? `Co-op, Sequence ${answers.sequence}` : "Co-op, Any Sequence"),
+    quick: () => [...Object.entries(sequences).map(([id, { terms }]) => [[
+      el("b", { textContent: `Sequence ${id}` }),
+      el("span", { className: "strip", ariaHidden: "true" }, ...terms.map((t) => el("i", { className: t === "Off" ? "off" : t.startsWith("WT") ? "work" : "" })))], () => setCoop(true, id), "sequence"]),
+      ["Not Sure Yet", () => setCoop(true, "")], ["Not in Co-\u2060op", () => setCoop(false, "")]],
   },
   spec: {
     ask: "Do You Want a Specialization?",
@@ -55,48 +92,59 @@ const STEPS = {
     answer: () => specs[answers.spec] ?? "No Specialization",
     quick: () => [...Object.entries(specs).map(([id, name]) => [name, () => set("spec", id)]), ["No Thanks", () => set("spec", "")]],
   },
-  coop: {
-    ask: "Which Co-op Sequence Are You In?",
-    more: () => el("p", { className: "legend" }, el("i"), "School", el("i", { className: "work" }), "Co-op", el("i", { className: "off" }), "Term Off"),
-    box: "Sequence 1, 2, 3 or 4",
-    answer: () => (!answers.coop ? "No Co-op" : answers.sequence ? `Co-op, Sequence ${answers.sequence}` : "Co-op, Any Sequence"),
-    quick: () => [...Object.entries(sequences).map(([id, { terms }]) => [[
-      el("b", { textContent: `Sequence ${id}` }),
-      el("span", { className: "strip", ariaHidden: "true" }, ...terms.map((t) => el("i", { className: t === "Off" ? "off" : t.startsWith("WT") ? "work" : "" })))], () => setCoop(true, id), "sequence"]),
-      ["Not Sure Yet", () => setCoop(true, "")], ["Not in Co-op", () => setCoop(false, "")]],
+  taken: {
+    ask: "Which Classes Have You Finished?",
+    box: "Try CS 135",
+    answer: () => (answers.taken.length ? answers.taken.map((t) => `${pretty(t.course)}${isGrade(t.grade) ? ` (${t.grade})` : ""}`).join(", ") : "No Classes Yet"),
+    quick: () => (answers.taken.length ? [[`That's All ${answers.taken.length === 1 ? "1 Class" : `${answers.taken.length} Classes`}`, () => finish("taken"), "button go"]] : [["None Yet", () => finish("taken")]]).concat(missingUsual().length ? [["Add the Usual CS Classes", addUsual]] : []),
   },
 };
 
-const current = () => ORDER.find((step) => (STEPS[step].skip ? !STEPS[step].skip() && answers.done.taken : !answers.done[step]));
+const current = () => ORDER.find((step) => !answers.done[step]);
+
+const REMARKS = {
+  level: () => (answers.level === "1A" ? "Aw, a baby." : answers.level.startsWith("4") ? "You're still here?" : "Okay, walk with me."),
+  coop: () => (answers.coop ? "Ooh, money." : "More naps. Smart."),
+  spec: () => (answers.spec ? "Fancy." : "Keep them guessing."),
+  taken: () => "Let me cook.",
+};
 
 function finish(step) {
   answers.done[step] = true;
+  goose.say(REMARKS[step](), 3000);
   asides = asides.filter((a) => a.keep);
   saveAnswers(answers);
-  if (current()) draw(); else hatch();
+  if (current()) draw(); else makePlan();
 }
 
 function set(step, value) {
+  if (step === "level" && value !== answers.level) answers.took = {};  // every past term is a different one now
   answers[step] = value;
   finish(step);
 }
 
 function setCoop(coop, sequence) {
+  if (coop !== answers.coop || sequence !== answers.sequence) answers.took = {};
   answers.sequence = sequence;
   set("coop", coop);
 }
 
 // Everything is answered, so plan every term until they graduate.
-async function hatch() {
+async function makePlan() {
   waiting = true;
   draw();
   try {
     // guess the grades they'll get from the ones they have
-    const grades = answers.taken.map((t) => t.grade);
+    const grades = answers.taken.map((t) => t.grade).filter(isGrade);
     answers.expGrade = grades.length ? Math.max(60, Math.round(grades.reduce((a, b) => a + b) / grades.length)) : 70;
+    // a co-op sequence already says when it ends, and the planner can change the year later
+    const end = endYear();
+    answers.changed = end && answers.done.year && answers.year !== end ? `I planned for ${end}, because that's when Sequence ${answers.sequence} ends if ${answers.level} is next.` : "";
+    answers.year = end ?? (answers.done.year ? answers.year : guessYear());
+    answers.past = null;
     const picks = answers.wants.filter((course) => !answers.auto?.includes(course));
-    const plan = await post("/api/start", { ...settings(answers), wants: picks, year: answers.year, coop: answers.coop, first: nextTerm(), after: {} });
-    Object.assign(answers, { terms: plan.terms, load: plan.load, wants: plan.requirements, after: {} });
+    const plan = await post("/api/start", { ...settings(answers), wants: picks, year: answers.year, coop: answers.coop, first: firstTerm(), after: {} });
+    Object.assign(answers, { terms: plan.terms, load: plan.load, wants: plan.requirements, past: plan.past, after: {} });
     answers.auto = plan.requirements.filter((course) => !picks.includes(course));
     saveAnswers(answers);
     location.href = "/plan";
@@ -105,11 +153,11 @@ async function hatch() {
 
 function example() {
   Object.assign(answers, fresh(), {
-    year: thisYear() + 4, spec: "ai", coop: true, sequence: "1",
-    taken: [{ course: "CS135", grade: 85 }, { course: "MATH135", grade: 72 }, { course: "MATH137", grade: 75 }],
-    done: { year: true, taken: true, spec: true, coop: true },
+    level: "2B", spec: "ai", coop: true, sequence: "1",
+    taken: Object.entries({ CS135: 85, MATH135: 72, MATH137: 75, ENGL109: 80, ECON101: 78, CS136: 82, CS136L: 90, MATH136: 74, MATH138: 70, PSYCH101: 84, CS245: 76, CS246: 81, STAT230: 73, COMMST225: 85, EARTH121: 79, PHIL145: 77 }).map(([course, grade]) => ({ course, grade })),
+    done: { level: true, taken: true, spec: true, coop: true },
   });
-  hatch();
+  makePlan();
 }
 
 /* ---------- drawing the chat ---------- */
@@ -119,7 +167,7 @@ function draw() {
   const log = [];
 
   for (const step of ORDER) {
-    if (step === "grades" || !answers.done[step]) continue;
+    if (!answers.done[step]) continue;
     const change = el("button", { type: "button", className: "mine", textContent: STEPS[step].answer(), title: "Change this answer" });
     change.setAttribute("aria-label", `${STEPS[step].answer()}. Change this answer`);
     change.onclick = () => { answers.done[step] = false; saveAnswers(answers); draw(); $("text").focus(); };
@@ -132,7 +180,7 @@ function draw() {
   } else if (now) {
     const step = STEPS[now];
     log.push(el("div", { className: "asking" },
-      el("h2", { textContent: typeof step.ask === "function" ? step.ask() : step.ask }), step.more?.()));
+      el("h2", { textContent: step.ask }), step.more?.()));
   } else {
     log.push(el("div", { className: "asking" }, el("h2", { textContent: "Your Plan Is Ready" })));
   }
@@ -141,15 +189,10 @@ function draw() {
   drawQuick(now);
   drawTray(now);
   $("text").placeholder = now ? STEPS[now].box : "Ask me about a course";
-  $("restart").hidden = !answers.done.year;
-  document.body.classList.toggle("started", Boolean(answers.done.year));
-  document.body.style.setProperty("--answers", ORDER.filter((step) => answers.done[step]).length);
-  // one egg in the goose's nest for every answer
-  const eggs = ORDER.filter((step) => step !== "grades" && answers.done[step]).length;
-  if ($("clutch").querySelectorAll("i").length !== eggs || !$("clutch").children.length) {
-    $("clutch").replaceChildren(...Array.from({ length: eggs }, () => el("i")));
-    $("clutch").insertAdjacentHTML("beforeend", NEST);
-  }
+  const started = Object.values(answers.done).some(Boolean);
+  $("restart").hidden = !started;
+  document.body.classList.toggle("started", started);
+  campus.walkTo(ORDER.filter((step) => answers.done[step]).length);
   $("log").scrollTop = $("log").scrollHeight;  // last, once everything has its final size
 }
 
@@ -237,7 +280,7 @@ function add(found) {
   saveAnswers(answers);
   search();
   draw();
-  const grade = [...$("tray").querySelectorAll("input")].find((input) => !input.value);
+  const grade = [...$("tray").querySelectorAll("input")].findLast((input) => !input.value);
   (grade || $("text")).focus();
 }
 
@@ -281,24 +324,15 @@ function send() {
   }
 
   const words = text.toLowerCase();
-  const number = Number(text.match(/\d+/)?.[0] ?? NaN);
-  if (now === "grades") {
-    $("text").value = "";
-    if (!isGrade(number)) return trouble("I need a number from 0 to 100.");
-    noGrade().grade = number;
-    saveAnswers(answers);
-    return current() ? draw() : hatch();
-  }
 
   // short answers don't need the AI
   const short = {
-    year: () => (/^\d{4}$/.test(text) ? number : undefined),
+    level: () => LEVELS.find((level) => level.toLowerCase() === words),
     spec: () => (/^(no|none|nope)\b/.test(words) ? "" : Object.keys(specs).find((id) => id === words || specs[id].toLowerCase().includes(words))),
     coop: () => (/\b[1-4]\b/.test(words) || /^(yes|yep|yeah|y)$|not sure|don'?t know/.test(words) ? true : /^(no|nope|n)$/.test(words) ? false : undefined),
   }[now]();
   if (short === undefined) return readSentence(text);
   $("text").value = "";
-  if (now === "year" && !isYear(short)) return trouble(`I can plan up to ${thisYear() + 5}.`);
   if (now === "coop") return setCoop(short, short ? words.match(/\b[1-4]\b/)?.[0] ?? "" : "");
   set(now, short);
 }
@@ -311,6 +345,9 @@ function readSentence(text) {
     const info = await post("/api/read", { question: text });
     const taken = info.taken.filter((t) => t.course);
     const learned = [];
+    const level = text.match(/\b(?:into|start(?:ing)?|entering|next(?: term)?(?: is|'s)?)\s+(?:my\s+)?([1-4][ab])\b/i)?.[1].toUpperCase();
+    if ((level && level !== answers.level) || info.sequence) answers.took = {};
+    if (level) { answers.level = level; learned.push("level"); }
     if (isYear(info.year)) { answers.year = info.year; learned.push("year"); }
     if (taken.length) {
       for (const t of taken) {
@@ -319,7 +356,8 @@ function readSentence(text) {
       }
       learned.push("taken");
     }
-    if (info.spec !== null) { answers.spec = info.spec; learned.push("spec"); }
+    // the AI mixes up "no co-op" and "no specialization"
+    if (info.spec || (info.spec === "" && /\bspec/i.test(text))) { answers.spec = info.spec; learned.push("spec"); }
     // "I'm in co-op" still leaves the question of which sequence
     if (info.coop === false || info.sequence) { answers.coop = info.coop; answers.sequence = info.sequence; learned.push("coop"); }
     if (info.coop && !info.sequence && !answers.done.coop) answers.coop = true;
@@ -327,7 +365,7 @@ function readSentence(text) {
     for (const step of learned) answers.done[step] = true;
     asides = asides.filter((a) => a.keep);
     saveAnswers(answers);
-    if (!current()) await hatch();
+    if (!current()) await makePlan();
   });
 }
 
@@ -368,6 +406,6 @@ $("restart").onclick = () => {
   $("text").focus();
 };
 
-fetch("/api/courses").then((r) => r.json()).then((found) => { courses = found.courses; specs = found.specs; sequences = found.sequences; draw(); }).catch(() => trouble("I can't reach the planner. Check your internet, then refresh the page."));
+fetch("/api/courses").then((r) => r.json()).then((found) => { courses = found.courses; specs = found.specs; sequences = found.sequences; required = found.required; usual = found.usual; draw(); }).catch(() => trouble("The planner isn't answering right now. Refresh the page in a minute."));
 draw();
 if (matchMedia("(hover: hover)").matches) $("text").focus();

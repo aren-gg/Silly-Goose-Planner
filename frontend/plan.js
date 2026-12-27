@@ -1,11 +1,11 @@
 // The finished plan: a notebook with one tab for each year, and the goose's chat beside it.
-// Each term is a landscape with a nest, and each class is an egg.
-// A dashed egg is an open spot, and a purple one is for the specialization. Tapping it asks the goose to fill it.
-// Eggs can be dragged to another nest or onto a year. Tapping an egg does the same without dragging.
+// Each term is a landscape with a shelf, and each class is a library book.
+// A dashed book is an open spot, and a purple one is for the specialization. Tapping it asks the goose to fill it.
+// Books can be dragged to another shelf or onto a year. Tapping a book does the same without dragging.
 // The chat can change the plan too, and the notebook follows along.
 
 const answers = loadAnswers();
-const ready = answers && answers.load && ["year", "taken", "spec", "coop"].every((step) => answers.done?.[step]);
+const ready = answers && answers.load && ["taken", "spec", "coop"].every((step) => answers.done?.[step]);
 const YEAR = ["Winter", "Spring", "Fall"];
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -18,7 +18,7 @@ let part = "";        // the kind of spot the chat is filling, like "arts"
 let goal = "";        // the term being filled, or "" for any
 const past = [];      // earlier answers, for Undo
 
-// The short name on a dashed egg, and the longer one for the goose's page.
+// The short name on a dashed book, and the longer one for the goose's page.
 const SPOTS = {
   comm1: ["Comm", "Communication"], comm2: ["Comm", "Communication"],
   cs1: ["CS", "CS 440 to 498"], cs2: ["CS", "CS 440 to 489"], cs3: ["CS", "CS 340 and up"],
@@ -36,12 +36,20 @@ function spotNames(slot) {
 const asked = () => ({ ...settings(answers), after: answers.after ?? {} });
 const seasonOf = (name) => name.split(" ")[0];
 const yearOf = (name) => name.split(" ")[1];
-const findTerm = (course) => result.terms.find((t) => t.courses.includes(course));
+// every term with school or work in it, from 1A to graduation
+const allTerms = () => [...result.past.filter((t) => t.kind !== "off"), ...result.terms];
+const isPast = (name) => result.past.some((t) => t.name === name);
+const isDone = (course) => result.past.some((t) => t.courses.includes(course));
+const nameOf = (course) => result.details[course]?.name ?? result.names[course] ?? "";
+// Term name -> "" if the class can go there, or why not. Any class can go in a past school term, which marks it finished.
+const pastSpots = () => Object.fromEntries(result.past.map((t) => [t.name, t.kind === "study" ? "" : "You were at work"]));
+const spotsOf = (course) => ({ ...(isDone(course) ? Object.fromEntries(result.terms.map((t) => [t.name, "You already finished it"])) : result.spots[course]), ...pastSpots() });
+const findTerm = (course) => allTerms().find((t) => t.courses.includes(course));
 const button = (words, action, style = "button") => el("button", { type: "button", className: style, textContent: words, onclick: action });
 
 /* ---------- the chat ---------- */
 
-const HELLO = "The solid eggs are classes you have to take, and the dashed ones are yours to choose. Tap a dashed egg to see what fits, or tell me what you'd like to change.";
+const HELLO = "The solid books are classes you have to take, and the dashed ones are yours to choose. Tap a dashed book to see what fits, or tell me what you'd like to change.";
 const history = [];  // the last messages, so the AI knows what "that one" means
 
 // Remember messages for the AI, and the classes the goose showed.
@@ -71,14 +79,14 @@ function told(words, actions = []) {
     actions.length ? el("div", { className: "acts" }, ...actions.map(([name, action]) => button(name, action, "link"))) : null);
 }
 
-// What the message box is about: any class, or the dashed egg they tapped.
+// What the message box is about: any class, or the dashed book they tapped.
 function aim(slot = "", name = "") {
   part = slot; goal = name;
-  $("spot").replaceChildren(...(slot ? [button(`${spotNames(slot)[1]}, ${name} ×`, () => aim(), "pill")] : []));
+  $("spot").replaceChildren(...(slot ? [button(`${spotNames(slot)[1]}, ${name} x`, () => aim(), "pill")] : []));
   $("text").placeholder = slot ? "What are you into?" : "Ask for a change";
 }
 
-// A dashed egg was tapped: show a few classes for it, and let them say what they like.
+// A dashed book was tapped: show a few classes for it, and let them say what they like.
 async function fill(slot, name) {
   aim(slot, name);
   $("text").focus({ preventScroll: true });
@@ -151,7 +159,7 @@ function facts(code) {
   return course ? `${course.free ? "No prerequisites. " : ""}Runs ${course.terms.length === 3 ? "every term" : `in ${list(runs(course))}`}` : "";
 }
 
-// The kinds of electives that still have a dashed egg in the plan, the specialization first.
+// The kinds of electives that still have a dashed book in the plan, the specialization first.
 function kinds() {
   const slots = result.terms.flatMap((t) => t.slots);
   return [...(result.special?.groups ?? []).map((g) => [title(g.name), [g.id]]),
@@ -222,16 +230,16 @@ const EXTRA = ["all", "electives", "notes"];
 
 // Every year from the first term to graduation, so a tab never comes and goes.
 function years() {
-  const all = [...answers.terms, ...result.terms].map((t) => Number(yearOf(t.name)));
+  const all = [...result.past, ...answers.terms, ...result.terms].map((t) => Number(yearOf(t.name)));
   const first = Math.min(...all), last = Math.max(answers.year, ...all);
   return Array.from({ length: last - first + 1 }, (_, i) => String(first + i));
 }
 
 function draw() {
-  if (!pageOrder().includes(page)) page = years()[0];
+  if (!pageOrder().includes(page)) page = yearOf(result.terms[0].name);  // start at the year they're in
   $("book").hidden = $("talk").hidden = false;
-  // the fullest term sets the egg size, so every egg matches
-  const most = Math.max(4, ...result.terms.map((t) => t.courses.length + t.slots.length));
+  // the fullest term sets the book size, so every book matches
+  const most = Math.max(4, ...allTerms().map((t) => t.courses.length + t.slots.length));
   $("book").style.setProperty("--most", most);
 
   $("title").textContent = result.dropped ? `Without ${pretty(result.dropped)}` : "My Plan";
@@ -244,7 +252,7 @@ function draw() {
 }
 
 function scene(name) {
-  const season = seasonOf(name), term = result.terms.find((t) => t.name === name);
+  const season = seasonOf(name), term = allTerms().find((t) => t.name === name);
   if (!term) return emptyScene(name);
   const box = el("section", { className: `scene ${season}`, innerHTML: land(season) });
   box.dataset.term = name;
@@ -259,9 +267,8 @@ function scene(name) {
     spot.append(el("div", {}, el("b", { textContent: "Co-op" }), term.label ? el("span", { textContent: `Work Term ${term.label.slice(2)}` }) : null));
   }
   else {
-    const nest = el("div", { className: "nest" }, ...term.courses.map(egg), ...term.slots.map((slot) => openEgg(slot, name)));
-    nest.insertAdjacentHTML("beforeend", NEST);
-    spot.append(nest);
+    const shelf = el("div", { className: "shelf" }, ...term.courses.map(book), ...term.slots.map((slot) => openBook(slot, name)));
+    spot.append(shelf);
   }
   box.append(spot);
   mark(box, name);
@@ -277,27 +284,28 @@ function emptyScene(name) {
   box.append(el("div", { className: "sign" }, el("span", { className: "season", textContent: season })));
   const card = (drawing, words, more) => { const spot = el("div", { className: "spot job", innerHTML: drawing }); spot.append(el("div", {}, el("b", { textContent: words }), more)); box.append(spot); };
   if (when(name) === when(end) + 1) card(CAP, "You've Graduated", el("span", { textContent: `Last classes in ${end}` }));
+  else if (isPast(name)) card(BAG, "Term Off", result.dropped ? null : button("I Was in School", () => changePast(name, "study"), "link"));
   else if (when(name) < when(end) && answers.terms.some((t) => t.name === name)) card(BAG, "Term Off", result.dropped ? null : button("Add Classes", () => switchTerm(name, "study"), "link"));
   return box;
 }
 
-// A dashed egg: a spot that still needs a class.
-function openEgg(slot, name) {
-  const node = el("button", { type: "button", className: `egg open${inSpec(slot) ? " spec" : ""}`, disabled: Boolean(result.dropped),
+// A dashed book: a spot that still needs a class.
+function openBook(slot, name) {
+  const node = el("button", { type: "button", className: `tome open${inSpec(slot) ? " spec" : ""}`, disabled: Boolean(result.dropped),
     onclick: (event) => { if (picked) return; event.stopPropagation(); fill(slot, name); } }, spotNames(slot)[0], spotNames(slot)[2] ? el("small", { textContent: spotNames(slot)[2] }) : null);
-  // the longest word has to fit inside the shell
+  // the longest word has to fit on the cover
   node.style.setProperty("--fit", Math.min(.235, 1.28 / Math.max(...spotNames(slot)[0].split(" ").map((word) => word.length))));
   node.setAttribute("aria-label", `Pick a class for ${name}: ${spotNames(slot)[1]}`);
   return node;
 }
 
-function egg(course) {
+function book(course) {
   const [, subject, number] = course.match(/^([A-Z]+)(.*)$/);
   const moved = result.moves?.some((m) => m.course === course);
-  const node = el("button", { type: "button", className: `egg ${subject.toLowerCase()}${subject.length > 5 ? " long" : subject.length > 3 ? " wide" : ""}${number.length > 3 ? " four" : ""}${moved ? " moved" : ""}${picked === course ? " picked" : ""}`, title: result.details[course].name },
+  const node = el("button", { type: "button", className: `tome ${subject.toLowerCase()}${subject.length > 5 ? " long" : subject.length > 3 ? " wide" : ""}${number.length > 3 ? " four" : ""}${moved ? " moved" : ""}${picked === course ? " picked" : ""}${isDone(course) ? " done" : ""}`, title: nameOf(course) },
     el("small", { textContent: subject }), number, isAdvanced(course) ? el("small", { className: "adv", textContent: "(Adv)" }) : null);
   node.dataset.course = course;
-  node.setAttribute("aria-label", `${pretty(course)}, ${result.details[course].name}`);
+  node.setAttribute("aria-label", `${pretty(course)}, ${nameOf(course)}${isDone(course) ? ", finished" : ""}`);
   node.setAttribute("aria-pressed", picked === course);
   node.onclick = (event) => { event.stopPropagation(); if (!node.dragged) (result.dropped ? openCard(course) : pick(course)); };
   node.onpointerdown = (event) => lift(event, node, course);
@@ -307,7 +315,7 @@ function egg(course) {
 // While a class is being moved, show if a term can take it.
 function mark(box, name) {
   if (!picked || findTerm(picked)?.name === name) return;
-  const why = result.spots[picked][name];
+  const why = spotsOf(picked)[name];
   if (why === undefined) return;
   box.classList.add(why ? "cant" : "can");
   if (box.closest("nav")) return;
@@ -318,13 +326,14 @@ function mark(box, name) {
 // Every term on one page, a row for each year, for a screenshot.
 function overview() {
   const cell = (name) => {
-    const term = result.terms.find((t) => t.name === name);
+    const term = allTerms().find((t) => t.name === name);
     const season = seasonOf(name), end = result.terms.at(-1).name;
     const small = (drawing, words) => { const node = el("div", { className: "small", innerHTML: drawing }); node.append(words); return node; };
     const box = el("div", { className: "sem", innerHTML: land(season) });
-    box.append(...(!term ? (when(name) === when(end) + 1 ? [small(CAP, "Graduated")] : when(name) < when(end) && answers.terms.some((t) => t.name === name) ? [small(BAG, "Term Off")] : []) : term.coop ? [small(DESK, "Co-op")] : [
-      ...term.courses.map((c) => el("span", { className: `tag ${c.match(/^[A-Z]+/)[0].toLowerCase()}`, textContent: pretty(c) })),
-      ...Object.entries(Object.groupBy(term.slots, (slot) => [spotNames(slot)[0], spotNames(slot)[2]].join(" ").trim())).map(([words, all]) => el("span", { className: `tag open${inSpec(all[0]) ? " spec" : ""}`, textContent: all.length > 1 ? `${all.length} × ${words}` : words }))]));
+    box.append(...(!term ? (when(name) === when(end) + 1 ? [small(CAP, "Graduated")] : when(name) < when(end) && (isPast(name) || answers.terms.some((t) => t.name === name)) ? [small(BAG, "Term Off")] : []) : term.coop ? [small(DESK, "Co-op")] : [
+      term.label ? el("span", { className: "level", textContent: term.label }) : "",
+      ...term.courses.map((c) => el("span", { className: `tag ${c.match(/^[A-Z]+/)[0].toLowerCase()}${isDone(c) ? " done" : ""}`, textContent: pretty(c) })),
+      ...Object.entries(Object.groupBy(term.slots, (slot) => [spotNames(slot)[0], spotNames(slot)[2]].join(" ").trim())).map(([words, all]) => el("span", { className: `tag open${inSpec(all[0]) ? " spec" : ""}`, textContent: all.length > 1 ? `${all.length} x ${words}` : words }))]));
     box.setAttribute("aria-label", name);
     box.style.setProperty("--sky", SKY[season]);
     return box;
@@ -352,7 +361,7 @@ function notes() {
   const out = el("ul", { className: "list" }, ...result.missing.map((m) => el("li", {}, el("b", { textContent: pretty(m.course) }), `${spaced(m.why)} `, button("Remove", () => remove(m.course), "link"))));
   return [el("div", { className: "half" }, el("h2", { textContent: degree.done ? "You're Set to Graduate" : "What's Left" }), rules),
     el("div", { className: "half" }, ...(result.missing.length ? [el("h2", { textContent: "These Didn't Fit" }), out] : []), ...result.problems.map((p) => el("p", { textContent: p })),
-      el("h2", { textContent: "Already Finished" }), el("p", { textContent: answers.taken.length ? answers.taken.map((t) => `${pretty(t.course)} (${t.grade})`).join(", ") : "Nothing yet." }),
+      el("h2", { textContent: "Already Finished" }), el("p", { textContent: answers.taken.length ? answers.taken.map((t) => `${pretty(t.course)}${t.grade === null ? "" : ` (${t.grade})`}`).join(", ") : "Nothing yet." }),
       el("h2", { textContent: "Worth Checking" }), el("div", { className: "rows why" },
         el("p", { textContent: "Waterloo wants a 60% average overall, and 60% in your major." }),
         el("p", { textContent: "For the co-op degree you need 5 work terms and 5 PD courses. PD courses aren't in this plan." }),
@@ -371,8 +380,8 @@ function drawTabs() {
   }));
 }
 
-// The first term in a year that can take a class.
-const firstFit = (course, year) => YEAR.map((season) => `${season} ${year}`).find((name) => result.spots[course][name] === "");
+// The first term in a year that can take a class. One that isn't over yet comes first.
+const firstFit = (course, year) => YEAR.map((season) => `${season} ${year}`).filter((name) => spotsOf(course)[name] === "").sort((a, b) => isPast(a) - isPast(b))[0];
 
 /* ---------- turning pages ---------- */
 
@@ -401,7 +410,7 @@ function turn(to) {
 
 // A finger can swipe the notebook too.
 let from = null;
-$("page").addEventListener("touchstart", (event) => { from = event.target.closest(".egg") ? null : event.touches[0]; }, { passive: true });
+$("page").addEventListener("touchstart", (event) => { from = event.target.closest(".tome") ? null : event.touches[0]; }, { passive: true });
 $("page").addEventListener("touchend", (event) => {
   if (!from || !result) return;
   const dx = event.changedTouches[0].clientX - from.clientX, dy = event.changedTouches[0].clientY - from.clientY;
@@ -414,10 +423,12 @@ $("page").addEventListener("touchend", (event) => {
 function pick(course) {
   picked = picked === course ? null : course;
   draw();
-  document.querySelector(`.egg[data-course="${course}"]`)?.focus({ preventScroll: true });
+  document.querySelector(`.tome[data-course="${course}"]`)?.focus({ preventScroll: true });
   if (!picked) return $("log").querySelector(".passing:last-child")?.remove();
-  const open = Object.values(result.spots[course]).filter((why) => !why).length;
-  mumble(`${pretty(course)}, ${result.details[course].name}. ${open ? "Where should it go?" : "It's stuck there for now, because nowhere else follows the rules."}`, ["Read About It", () => openCard(course)], ["Never Mind", () => pick(course)]);
+  const open = Object.entries(spotsOf(course)).some(([name, why]) => !why && !isPast(name));
+  const name = nameOf(course) ? `, ${nameOf(course)}` : "";
+  if (isDone(course)) return mumble(`${pretty(course)}${name}. You've finished this one. If you took it in another term, show me which.`, ["Read About It", () => openCard(course)], ["I Haven't Taken This", () => { picked = null; remove(course); }], ["Never Mind", () => pick(course)]);
+  mumble(`${pretty(course)}${name}. ${open ? "Where should it go?" : "It's stuck there for now, because no other term follows the rules."}`, ["Read About It", () => openCard(course)], ["Never Mind", () => pick(course)]);
 }
 
 function lift(event, node, course) {
@@ -426,8 +437,8 @@ function lift(event, node, course) {
   let over = null;
   node.dragged = false;
 
-  // "" if the egg can go there, or why not
-  const reason = (box) => (box.dataset.year ? (firstFit(course, box.dataset.year) ? "" : "Nothing in that year can take it") : result.spots[course][box.dataset.term]);
+  // "" if the book can go there, or why not
+  const reason = (box) => (box.dataset.year ? (firstFit(course, box.dataset.year) ? "" : "Nothing in that year can take it") : spotsOf(course)[box.dataset.term]);
   const drag = (e) => {
     const [dx, dy] = [e.clientX - start[0], e.clientY - start[1]];
     if (!node.dragged) {
@@ -436,7 +447,7 @@ function lift(event, node, course) {
       node.setPointerCapture(event.pointerId);
       node.classList.remove("picked");
       node.classList.add("held");
-      // let the egg leave its scene without being cut off
+      // let the book leave its scene without being cut off
       const home = node.closest(".scene");
       home.style.overflow = "visible"; home.style.zIndex = 20; $("page").style.overflow = "visible";
       picked = course;
@@ -471,7 +482,16 @@ function lift(event, node, course) {
 
 function list(names) { return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`; }
 
-const move = (course, to) => change("/api/move", { course, to });
+const move = (course, to) => (isDone(course) ? fixPast({ took: { ...answers.took, [course]: to } }, `Got it, you took ${pretty(course)} in ${to}.`, to) : change("/api/move", { course, to }));
+const changePast = (name, kind) => fixPast({ past: { ...answers.past, [name]: kind } }, `Got it, ${name} was ${{ study: "a school term", coop: "a co-op term", off: "off" }[kind]}.`, name);
+
+// Fix where something in the past went. The rest of the plan stays the same.
+async function fixPast(edit, said, name) {
+  if (busy) return;
+  busy = true;
+  try { await keep({ ...await post("/api/plan", { ...asked(), ...edit }), edit, said }, name); }
+  catch (error) { picked = null; draw(); talk(error.message); } finally { busy = false; }
+}
 const add = (course, name) => change("/api/add", { course, term: name });
 
 /* ---------- other changes ---------- */
@@ -480,11 +500,16 @@ const add = (course, name) => change("/api/add", { course, term: name });
 async function keep(next, name = "") {
   past.push(structuredClone(answers));
   if (next.saved) {
-    const { requirements, after, terms, off, spec, load, year, sequence, exp_grade } = next.saved;
-    Object.assign(answers, { wants: requirements, after, spec, load, year: year || answers.year, sequence, expGrade: exp_grade });
+    const { requirements, after, terms, off, spec, load, year, sequence, exp_grade, transcript, took } = next.saved;
+    if (year && year !== answers.year) answers.done.year = true;  // they picked this one
+    Object.assign(answers, { wants: requirements, after, spec, load, year: year || answers.year, sequence, expGrade: exp_grade, took });
+    // the finished classes can change too
+    answers.taken = answers.taken.filter((t) => t.course in transcript);
+    for (const course of Object.keys(transcript)) if (!answers.taken.some((t) => t.course === course)) answers.taken.push({ course, grade: null });
     answers.terms = [...terms.map((t) => ({ name: t.name, season: t.season, kind: t.coop ? "coop" : "study" })),
       ...off.map((n) => ({ name: n, season: n[0], kind: "off" }))].sort((a, b) => when(a.name) - when(b.name));
   }
+  Object.assign(answers, next.edit);
   saveAnswers(answers);
   original = next;
   await swap(() => show(next));
@@ -526,17 +551,17 @@ const addRequired = () => change("/api/required", {});
 const switchTerm = (name, kind) => change("/api/term", { to: name, kind });
 const when = (name) => Number(yearOf(name)) * 3 + YEAR.indexOf(seasonOf(name));
 
-// Change the plan, and let only the eggs that moved roll to their new nest. Everything else stays still.
+// Change the plan, and let only the books that moved slide to their new shelf. Everything else stays still.
 async function swap(edit) {
-  const eggs = () => new Map([...$("page").querySelectorAll(".egg[data-course]")].map((node) => [node.dataset.course, node]));
+  const books = () => new Map([...$("page").querySelectorAll(".tome[data-course]")].map((node) => [node.dataset.course, node]));
   const middle = (node) => { const box = node.getBoundingClientRect(); return [box.x + box.width / 2, box.y + box.height / 2]; };
-  const before = new Map([...eggs()].map(([course, node]) => [course, middle(node)]));
+  const before = new Map([...books()].map(([course, node]) => [course, middle(node)]));
   await edit();
   if (calm.matches) return;
-  for (const [course, node] of eggs()) {
+  for (const [course, node] of books()) {
     const old = before.get(course), [x, y] = middle(node);
     if (!old || Math.hypot(old[0] - x, old[1] - y) < 3) continue;
-    // let the egg cross into its new scene without being cut off
+    // let the book cross into its new scene without being cut off
     const home = node.closest(".scene");
     home.classList.add("rolling");
     node.animate([{ translate: `${old[0] - x}px ${old[1] - y}px` }, { translate: "0 0" }], { duration: 480, easing: "cubic-bezier(.3, .8, .3, 1)" }).finished
@@ -557,7 +582,7 @@ async function openCard(course) {
   $("d-link").href = info.link;
 
   const lines = [];
-  if (planned) lines.push(...planned.groups.map((group) => (group.planned ? `You'll have ${pretty(group.met)} from ${group.planned}.` : `You have ${pretty(group.met)} with ${group.grade}%.`)));
+  if (planned) lines.push(...planned.groups.map((group) => (group.planned ? `You'll have ${pretty(group.met)} from ${group.planned}.` : `You have ${pretty(group.met)}${answers.taken.some((t) => t.course === group.met && t.grade === null) ? "" : ` with ${group.grade}%`}.`)));
   else if (answers.taken.some((t) => t.course === course)) lines.push("You've already finished this one.");
   else if (info.why) lines.push(info.why);
   const rules = (planned ? planned.groups.map((group) => group.rule) : info.needs ? info.needs.split(" AND ").map((rule) => rule.slice(1, -1)) : []).map((rule) => `Needs ${rule}.`);
@@ -594,13 +619,17 @@ async function openCard(course) {
 function openTerm(term) {
   $("t-name").textContent = term.name;
   const row = (code, name, action) => el("button", { type: "button", className: "row", onclick: () => { $("term").close(); action(); } }, el("b", { textContent: code }), el("span", { textContent: name }));
-  $("t-rows").replaceChildren(...(term.coop ? [el("p", { textContent: "You're working this term, so there are no classes." })]
-    : [...term.courses.map((c) => row(pretty(c), result.details[c].name, () => openCard(c))),
+  $("t-rows").replaceChildren(...(term.coop ? [el("p", { textContent: isPast(term.name) ? "You were working this term, so there are no classes." : "You're working this term, so there are no classes." })]
+    : [...term.courses.map((c) => row(pretty(c), nameOf(c), () => openCard(c))),
       ...(result.dropped ? [] : term.slots.map((slot) => row("Pick", spotNames(slot)[1], () => fill(slot, term.name))))]));
-  $("t-kind").textContent = term.coop ? "Make It a Study Term" : "Make It a Co-op Term";
-  $("t-kind").hidden = $("t-off").hidden = Boolean(result.dropped);
-  $("t-kind").onclick = () => { $("term").close(); switchTerm(term.name, term.coop ? "study" : "coop"); };
-  $("t-off").onclick = () => { $("term").close(); switchTerm(term.name, "off"); };
+  const over = isPast(term.name), set = over ? changePast : switchTerm;
+  // finished classes need at least one school term to be in
+  const last = over && !term.coop && result.past.filter((t) => t.kind === "study").length === 1;
+  $("t-kind").textContent = over ? (term.coop ? "I Was in School" : "I Was on Co-op") : term.coop ? "Make It a Study Term" : "Make It a Co-op Term";
+  $("t-off").textContent = over ? "It Was Off" : "Take It Off";
+  $("t-kind").hidden = $("t-off").hidden = Boolean(result.dropped) || last;
+  $("t-kind").onclick = () => { $("term").close(); set(term.name, term.coop ? "study" : "coop"); };
+  $("t-off").onclick = () => { $("term").close(); set(term.name, "off"); };
   $("term").showModal();
 }
 
@@ -631,19 +660,29 @@ if (ready) {
   const courses = fetch("/api/catalog").then((reply) => reply.json()).then((found) => { all = found; }).catch(() => {});
   Promise.all([post("/api/plan", asked()), courses]).then(([plan]) => {
     original = plan;
+    // remember the guess, so later changes don't move the past around
+    answers.past ??= Object.fromEntries(plan.past.map((t) => [t.name, t.kind]));
+    // and keep every finished class where it is, so changing one doesn't shuffle the rest
+    answers.took = Object.fromEntries(plan.past.flatMap((t) => t.courses.map((course) => [course, t.name])));
+    answers.level ||= plan.level;
+    saveAnswers(answers);
     show(plan);
     aim();
     const end = plan.terms.findLast((t) => t.courses.length || t.slots.length);
     const late = end && Number(yearOf(end.name)) > answers.year;
+    const extra = plan.terms.some((t) => !t.coop && !t.label);  // school terms after 4B
     // most students finish 5 classes in every school term before this one
     const now = plan.terms.find((t) => /^\d[AB]$/.test(t.label))?.label ?? "1A";
     const short = (Number(now[0]) * 2 - (now[1] === "A" ? 2 : 1)) * 5 - answers.taken.length;
     const told = answers.taken.length ? `only told me about ${answers.taken.length}` : "haven't told me about any";
     const why = short > 0 ? `This plan runs until ${end?.name}, because most people starting ${now} have finished ${short + answers.taken.length} classes and you ${told}. If you've done more, add them and you'll graduate sooner.`
+      : !late ? `Everything you still need takes more than eight school terms, so this plan ends in ${end?.name}.`
       : `I couldn't make ${answers.year} work, so this plan ends in ${end?.name}.`;
-    talk(HELLO, ["Fill Every Egg for Me", () => ask("Fill every egg for me")]);
-    if (late) talk(why, ...(short > 0 ? [["Add My Finished Classes", () => { answers.done.taken = false; saveAnswers(answers); location.href = "/"; }]] : []), ["Fill Every Egg for Me", () => ask("Fill every egg for me")]);
+    const guess = plan.past.some((t) => t.courses.length) ? "\nI guessed when you took your finished classes. If one's in the wrong term, drag it to the right one." : "";
+    const grades = answers.taken.some((t) => t.grade === null) ? `\nI also guessed ${answers.expGrade}% for classes without a grade. If that's off, tell me your average.` : "";
+    talk((answers.changed ? `${answers.changed}\n` : "") + HELLO + guess + grades, ["Fill Every Book for Me", () => ask("Fill every open spot for me")]);
+    if (late || extra) talk(why, ...(short > 0 ? [["Add My Finished Classes", () => { answers.done.taken = false; saveAnswers(answers); location.href = "/"; }]] : []), ["Fill Every Book for Me", () => ask("Fill every open spot for me")]);
   }).catch((error) => noPlan("Something Went Wrong", error.message));
 } else {
-  noPlan("No Plan Yet", "Answer five quick questions and the goose will make you one.");
+  noPlan("No Plan Yet", "Answer a few quick questions and the goose will make you one.");
 }

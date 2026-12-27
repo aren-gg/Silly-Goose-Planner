@@ -11,6 +11,7 @@ DATA = json.loads((Path(__file__).parent / "sequences.json").read_text())
 SEQUENCES = DATA["sequences"]
 YEARS = 5  # every sequence ends in the fifth year after it starts
 SEASONS = ("Fall", "Winter", "Spring")
+LEVELS = ("1A", "1B", "2A", "2B", "3A", "3B", "4A", "4B")
 
 
 def get_labels(sequence: str, year: int) -> dict[str, str]:
@@ -32,26 +33,23 @@ def get_labels(sequence: str, year: int) -> dict[str, str]:
             for i, label in enumerate(SEQUENCES[sequence]["terms"])}
 
 
-def label_terms(sequence: str, kinds: dict[str, str]) -> dict[str, str]:
+def starts_at(labels: dict[str, str], first: str) -> str:
     """
-    Name the terms of a plan with the chart that matches it best.
+    Find the next school term in a sequence.
 
     Args:
-        sequence: A key of SEQUENCES, like "1". Empty means none.
-        kinds: Term name -> "study", "coop" or "off".
+        labels: Term name -> label, from get_labels.
+        first: The next term, like "Winter 2027".
 
     Returns:
-        Term name -> label, like {"Winter 2027": "1B"}. A term the student
-        changed has no label.
+        The first school term from then on, like "2B". Empty if there is none
+        or the sequence hasn't started.
     """
-    best = {}
-    years = [int(name.split()[1]) for name in kinds]
-    for year in range(min(years), min(years) + YEARS + 2):
-        labels = get_labels(sequence, year)
-        same = {name: labels[name] for name in kinds
-                if name in labels and get_kind(labels[name]) == kinds[name]}
-        best = max(best, same, key=len)
-    return best
+    names = list(labels)
+    if first not in names:
+        return ""
+    later = [labels[name] for name in names[names.index(first):]]
+    return next((label for label in later if get_kind(label) == "study"), "")
 
 
 def get_kind(label: str) -> str:
